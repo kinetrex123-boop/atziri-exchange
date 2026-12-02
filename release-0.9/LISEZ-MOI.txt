@@ -1,0 +1,48 @@
+ATZIRI EXCHANGE - installation
+==============================
+
+Overlay de prix pour Path of Exile 2 (version perso d'Exiled Exchange 2, licence MIT).
+
+1. Installer
+   - Lance "Atziri Exchange Setup 0.16.3.exe".
+   - Windows peut afficher "Windows a protégé votre ordinateur" (l'appli n'est pas
+     signée) : clique sur "Informations complémentaires" puis "Exécuter quand même".
+   - Laisse les choix par défaut. L'appli se lance à la fin de l'installation.
+
+2. Régler le jeu
+   - Dans Path of Exile 2 : Options > Graphismes > Mode d'affichage
+     "Fenêtré plein écran" (l'overlay ne s'affiche pas en plein écran exclusif).
+
+3. Utiliser
+   - Ctrl + D sur un objet en jeu : prix de l'objet.
+   - Shift + Espace : page Atziri (Economy, PoEDB, Craft, poe.ninja, Trade, Regex, Farm,
+     historique). Le bouton "Paramètres" en haut à gauche ouvre les réglages.
+   - La langue du jeu est détectée toute seule au premier Ctrl + D.
+   - Onglet Farm : journal de tes maps (divines investies et gagnées, profit, chrono
+     automatique). Ctrl + T sur un objet l'ajoute aux loots de la map en cours.
+   - Onglet Suivi craft : arme une currency (clic sur sa case), puis chaque
+     Shift + clic gauche en jeu la compte. Coût total en divines, bases à crafter
+     (liens trade). Ctrl + Alt + C met le compteur en pause.
+   - Onglet Trade : bouton "Copier l'URL" et menu Favoris (étoile pour ajouter la page).
+   - Pages web (PoEDB, poe.ninja, Trade...) : Ctrl + molette pour zoomer ou dézoomer,
+     Ctrl + 0 pour revenir à 100 %.
+   - Farm > Setup : bouton "Note" sur chaque fiche, pour une page de notes libre
+     (texte, flèches, cadres, images collées).
+   - Onglet Regex : Regex ENG (poe2.re) ou Regex FR (bascule en haut à gauche).
+   - Farm > Journal : bouton "Divines auto" (près du chrono) pour chiffrer les loots
+     ajoutés avec Ctrl + T. Ctrl + Alt + N = Run suivante. Farm > Stats : courbe et
+     comparaison des sessions.
+   - Les onglets se déplacent par glisser-déposer.
+   - Bouton "Détacher" (en haut à gauche) : la page s'ouvre dans sa propre fenêtre,
+     par exemple sur un 2e écran. Shift + Espace la remet dans le jeu.
+   - Onglet Stats et Ctrl + B : ton build (via ta page poe.ninja ou un build Path of
+     Building) et la comparaison d'un objet avec ton équipement. Il faut avoir
+     Path of Building (PoE2) installé : https://pathofbuilding.community/
+
+4. Réglages utiles (Paramètres > Atziri réglage)
+   - Ligue : vérifie qu'elle correspond à ta ligue.
+   - "Lancer avec le jeu" : l'overlay démarre avec Windows et s'active quand le jeu
+     s'ouvre. Sinon, il se ferme tout seul 5 s après le jeu.
+   - Couleurs et images de fond de l'overlay.
+
+Désinstaller : Paramètres Windows > Applications > Atziri Exchange.
