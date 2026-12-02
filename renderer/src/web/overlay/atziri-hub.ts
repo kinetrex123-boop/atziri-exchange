@@ -9,7 +9,9 @@ export type WebTabId =
   | "ninja"
   | "mobalytics"
   | "trade"
-  | "regexeng";
+  | "regexeng"
+  | "lootfilter"
+  | "filterblade";
 export type HubTab =
   | "market"
   | "regex"
@@ -61,6 +63,20 @@ export const WEB_TABS: WebTab[] = [
     label: "Regex ENG",
     home: "https://poe2.re/tablet",
     icon: "fa-code",
+  },
+  // Filtre tab: loot filters (sign-in pop-up and .filter download allowed
+  // for these two sites, see main/src/atziri-web-guard.ts)
+  {
+    id: "lootfilter",
+    label: "Loot Filter",
+    home: "https://poe2filter.com/settings",
+    icon: "fa-filter",
+  },
+  {
+    id: "filterblade",
+    label: "FilterBlade",
+    home: "https://www.filterblade.xyz/?game=Poe2",
+    icon: "fa-sliders-h",
   },
 ];
 
@@ -239,6 +255,11 @@ export const TAB_GROUPS: Record<string, TabView[]> = {
   regex: [
     { tab: "regexeng", fr: "Regex ENG", en: "Regex ENG" },
     { tab: "regex", fr: "Regex FR", en: "Regex FR" },
+  ],
+  // Filtre button: poe2filter.com and FilterBlade
+  filter: [
+    { tab: "lootfilter", icon: "fa-filter", fr: "Loot Filter", en: "Loot Filter" },
+    { tab: "filterblade", icon: "fa-sliders-h", fr: "FilterBlade", en: "FilterBlade" },
   ],
   abyss: [
     { tab: "well", icon: "fa-skull", fr: "Well of Souls", en: "Well of Souls" },

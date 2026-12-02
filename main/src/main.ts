@@ -17,7 +17,7 @@ import { HttpProxy } from "./proxy";
 import { installExtension, VUEJS_DEVTOOLS } from "electron-devtools-installer";
 import { FileWriter } from "./host-files/FileWriter";
 import { enableBrowserAdblock } from "./adblock";
-import { lockDownBrowserSession } from "./atziri-web-guard";
+import { lockDownBrowserSession, enableFilterDownloads } from "./atziri-web-guard";
 import { setupAtziriData } from "./atziri-data";
 import { setupAtziriAutostart, isAutostartEnabled } from "./atziri-autostart";
 import { setupAtziriDetach } from "./atziri-detached";
@@ -119,6 +119,8 @@ app.on("browser-window-created", (_e, win) => {
     enableBrowserAdblock(logger);
     // Atziri Exchange: web tabs get no permission (micro, camera...) (audit H3)
     lockDownBrowserSession();
+    // Filtre tab: .filter files go to Documents\My Games\Path of Exile 2
+    enableFilterDownloads((file) => logger.write(`info [Filtre] Saved ${file}`));
 
     if (process.env.VITE_DEV_SERVER_URL) {
       try {

@@ -730,6 +730,7 @@ const allTabs = computed<HubTabEntry[]>(() => {
     web("trade"),
     { ...web("regexeng"), label: "Regex" },
     { id: "farm", icon: "fa-map", label: "Farm" },
+    { ...web("lootfilter"), label: tr("Filtre", "Filter") },
     web("ninja"),
     ...(SHOW_ABYSS_TAB
       ? [

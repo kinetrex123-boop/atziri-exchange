@@ -5,7 +5,10 @@
 //    Electron grants every request without asking.
 //  - the pages cannot open or navigate to the addresses of this PC (the local
 //    page of the app, other local servers) (audit H7).
-import { session } from "electron";
+import { app, session } from "electron";
+import fs from "fs";
+import path from "path";
+import { freeFilterName } from "./atziri-filter-name";
 import { BROWSER_PARTITION } from "./adblock";
 
 // harmless, and used by the sites: "copy" buttons (regex of poe2.re, trade
@@ -80,5 +83,89 @@ export function enableWebZoom(wc: Electron.WebContents) {
       e.preventDefault();
       wc.setZoomLevel(0);
     }
+  });
+}
+
+// ---- Filtre tab: poe2filter.com and FilterBlade ----
+
+/** the two loot filter sites of the Filtre tab */
+export function isFilterSite(url: string): boolean {
+  try {
+    const h = new URL(url).hostname.toLowerCase();
+    return ["poe2filter.com", "filterblade.xyz"].some((d) => h === d || h.endsWith(`.${d}`));
+  } catch {
+    return false;
+  }
+}
+
+/** sign-in pages of pathofexile.com (filter sync of the two sites) */
+export function isPoeSignIn(url: string): boolean {
+  try {
+    const u = new URL(url);
+    return (
+      u.protocol === "https:" &&
+      /(^|\.)pathofexile\.com$/i.test(u.hostname) &&
+      /^\/(oauth|login|my-account)/i.test(u.pathname)
+    );
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * A .filter downloaded from the two filter sites goes straight to the game
+ * folder (Documents\My Games\Path of Exile 2), without a Windows dialog (it
+ * would take the focus from the overlay) and never over an existing file.
+ * Other downloads keep Electron's default behaviour.
+ */
+export function enableFilterDownloads(onSaved?: (file: string) => void) {
+  const ses = session.fromPartition(BROWSER_PARTITION);
+  ses.on("will-download", (_e, item, wc) => {
+    const from = item.getURL();
+    const page = wc?.getURL?.() ?? "";
+    const name = item.getFilename();
+    if (!name.toLowerCase().endsWith(".filter")) return;
+    if (!isFilterSite(page) && !isFilterSite(from)) return;
+    const dir = path.join(app.getPath("documents"), "My Games", "Path of Exile 2");
+    try {
+      fs.mkdirSync(dir, { recursive: true });
+    } catch {
+      return; // default behaviour
+    }
+    const file = path.join(dir, freeFilterName(name, (n) => fs.existsSync(path.join(dir, n))));
+    item.setSavePath(file);
+    item.once("done", (_ev, state) => {
+      if (state === "completed") onSaved?.(file);
+    });
+  });
+}
+
+/** window of a pathofexile.com sign-in pop-up: same isolated session, on top */
+export function filterPopupOptions(): Electron.BrowserWindowConstructorOptions {
+  return {
+    width: 560,
+    height: 760,
+    alwaysOnTop: true,
+    autoHideMenuBar: true,
+    title: "pathofexile.com",
+    webPreferences: {
+      partition: BROWSER_PARTITION,
+      nodeIntegration: false,
+      contextIsolation: true,
+      sandbox: true,
+    },
+  };
+}
+
+/** the sign-in pop-up stays on public web pages and opens nothing else */
+export function guardPopup(popup: Electron.BrowserWindow) {
+  const wc = popup.webContents;
+  popup.setAlwaysOnTop(true, "screen-saver");
+  wc.setWindowOpenHandler(() => ({ action: "deny" }));
+  wc.on("will-navigate", (e, url) => {
+    if (!isPublicWebUrl(url)) e.preventDefault();
+  });
+  wc.on("will-redirect", (e, url) => {
+    if (!isPublicWebUrl(url)) e.preventDefault();
   });
 }

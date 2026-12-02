@@ -1,5 +1,5 @@
 import path from "path";
-import { enableWebZoom, isPublicWebUrl } from "../atziri-web-guard";
+import { enableWebZoom, isPublicWebUrl, isFilterSite, isPoeSignIn, filterPopupOptions, guardPopup } from "../atziri-web-guard";
 import { BrowserWindow, dialog, shell, Menu } from "electron";
 import {
   OverlayController,
@@ -102,9 +102,15 @@ export class OverlayWindow {
         enableWebZoom(webviewWebContents);
         // links opening a new window stay in the same tab
         webviewWebContents.setWindowOpenHandler((details) => {
+          // Filtre tab: the pathofexile.com sign-in of poe2filter / FilterBlade
+          // needs a real pop-up (it answers to the page that opened it)
+          if (isFilterSite(webviewWebContents.getURL()) && isPoeSignIn(details.url)) {
+            return { action: "allow", overrideBrowserWindowOptions: filterPopupOptions() };
+          }
           if (isPublicWebUrl(details.url)) webviewWebContents.loadURL(details.url);
           return { action: "deny" };
         });
+        webviewWebContents.on("did-create-window", (popup) => guardPopup(popup));
         // only http(s) pages, no file:// or custom protocols
         webviewWebContents.on("will-navigate", (e, url) => {
           if (!isPublicWebUrl(url)) e.preventDefault();

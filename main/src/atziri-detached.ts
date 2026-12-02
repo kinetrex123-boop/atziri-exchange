@@ -5,7 +5,7 @@
 // size are remembered. Pressing Shift + Space in game puts it back into the
 // overlay (the overlay calls /atziri-hub/attach when it opens).
 import path from "path";
-import { enableWebZoom, isPublicWebUrl } from "./atziri-web-guard";
+import { enableWebZoom, isPublicWebUrl, isFilterSite, isPoeSignIn, filterPopupOptions, guardPopup } from "./atziri-web-guard";
 import fs from "fs";
 import { app, BrowserWindow, screen, shell } from "electron";
 import type { Server, IncomingMessage, ServerResponse } from "http";
@@ -90,9 +90,15 @@ function openWindow(port: number) {
     // Ctrl + wheel zooms the page in and out
     enableWebZoom(webviewWc);
     webviewWc.setWindowOpenHandler((details) => {
+      // Filtre tab: the pathofexile.com sign-in of poe2filter / FilterBlade
+      // needs a real pop-up (it answers to the page that opened it)
+      if (isFilterSite(webviewWc.getURL()) && isPoeSignIn(details.url)) {
+        return { action: "allow", overrideBrowserWindowOptions: filterPopupOptions() };
+      }
       if (isPublicWebUrl(details.url)) webviewWc.loadURL(details.url);
       return { action: "deny" };
     });
+    webviewWc.on("did-create-window", (popup) => guardPopup(popup));
     webviewWc.on("will-navigate", (e, url) => {
       if (!isPublicWebUrl(url)) e.preventDefault();
     });
