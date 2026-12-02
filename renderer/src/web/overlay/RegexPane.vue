@@ -1,7 +1,9 @@
 <template>
-  <!-- Atziri Exchange: the user's Atziri Regex page, unchanged, in a tab -->
+  <!-- Atziri Exchange: the user's Atziri Regex page, unchanged ("Regex FR"
+       view of the Regex tab) -->
   <div class="ar-body ar-browser">
     <div class="ar-browser-bar">
+      <HubViewSwitch group="regex" />
       <button
         type="button"
         class="ar-paste"
@@ -28,6 +30,7 @@
 import { shallowRef, onUnmounted } from "vue";
 import { Host } from "@/web/background/IPC";
 import { tr } from "@/web/atziri-lang";
+import HubViewSwitch from "./HubViewSwitch.vue";
 
 const frameEl = shallowRef<HTMLIFrameElement | null>(null);
 const preview = shallowRef("");

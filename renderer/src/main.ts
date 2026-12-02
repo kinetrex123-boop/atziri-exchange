@@ -6,10 +6,15 @@ import { initConfig, AppConfig, atziriMigrations } from "./web/Config";
 import { Host } from "./web/background/IPC";
 import { initTheme } from "./web/atziri-theme";
 import { initBackgrounds } from "./web/atziri-backgrounds";
+import { initSkin } from "./web/atziri-skin";
+import { installKeyGuard } from "./web/atziri-key-guard";
 // Atziri Exchange: overlay colors and background images (user-editable)
 // before anything renders
 initTheme();
 initBackgrounds();
+initSkin();
+// the overlay hotkey never clicks the button that kept the focus
+installKeyGuard();
 (async function () {
   await initConfig();
   const i18nPlugin = await I18n.init(AppConfig().language);

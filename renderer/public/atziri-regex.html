@@ -494,7 +494,7 @@ body:has(#gpanel:not([hidden])) .gorient{display:none}
 @media (max-width:760px){.fcols.n2,.fcols.n2:has(.ct){grid-template-columns:minmax(0,1fr)}.fsec{padding:16px 14px 18px}.fgrid{justify-content:center}}
 @media (max-width:560px){.fbar{gap:10px;padding:8px 10px}.fbar h3{font-size:1rem}.fbar img{width:32px;height:32px}.fband .fcard{flex-basis:100%}.fgrid .fzm img{max-height:300px}.fcm .fgrid{grid-template-columns:repeat(2,minmax(0,1fr))}.fcm .fgrid .fzm img{max-height:300px}.ftxt{font-size:.92rem;padding:12px 14px}}
 @media (prefers-reduced-motion:reduce){.gtile,.gtile img{transition:none}}
-</style>
+#brand-guide{display:none!important}</style>
 </head><body>
 
 
@@ -770,16 +770,23 @@ function itemModRx(m,st){ let n=parseInt(st.min,10); if(!m.max||!n||n<1) return 
   if(m.frag.includes("\\d+")) return m.frag.replace("\\d+",num);
   if(m.dec) return `\\+${num}[.%].*${m.frag}`;
   return m.numBefore?`${num}.*${m.frag}`:`${m.frag}.*${num}`; }
+// Atziri Exchange: the lines checked in every category / sub-category are
+// kept and combined (only "Réinitialiser" clears them). Item classes: those of
+// the sub-categories that have checked lines (the shown one when none has).
+const vSelKeys = () => Object.keys(S.vendor.mods).filter(k=>ISUBS[k]&&nSel(k)>0);
 function buildVendor(){
-  const V=S.vendor, t=curI(), P=[];
+  const V=S.vendor, P=[];
   const r=["rare","magique","normal"].filter(k=>V.rarity[k]);
   if(r.length&&r.length<3) P.push(`"ret.: ${r.length>1?`(${r.join("|")})`:r[0]}"`);
-  const sel=V.mods[t.key]||{}, inc=[], exc=[];
-  t.mods.forEach((m,i)=>{ const st=sel[i]; if(!st) return; if(st.state==="inc") inc.push(itemModRx(m,st)); else if(st.state==="exc") exc.push(m.frag); });
-  const any = inc.length||exc.length||P.length||(V.custom||"").trim();
-  if(V.only && any){ const fs=[].concat(t.cls).map(c=>CLASSES.frag[c]).filter(Boolean); if(fs.length) P.unshift(`"classe.*${fs.length>1?`(${fs.join("|")})`:fs[0]}"`); }
-  if(inc.length){ if(V.mode==="all") inc.forEach(x=>P.push(`"${x}"`)); else P.push(`"${inc.join("|")}"`); }
-  if(exc.length) P.push(`"!${exc.join("|")}"`);
+  const keys=vSelKeys(), inc=[], exc=[], cls=[];
+  keys.forEach(k=>{ const t=ISUBS[k], sel=V.mods[k]||{};
+    t.mods.forEach((m,i)=>{ const st=sel[i]; if(!st) return; if(st.state==="inc") inc.push(itemModRx(m,st)); else if(st.state==="exc") exc.push(m.frag); }); });
+  (keys.length?keys:[V.sub]).forEach(k=>[].concat(ISUBS[k].cls).forEach(c=>{ if(!cls.includes(c)) cls.push(c); }));
+  const incU=[...new Set(inc)], excU=[...new Set(exc)];
+  const any = incU.length||excU.length||P.length||(V.custom||"").trim();
+  if(V.only && any){ const fs=[...new Set(cls.map(c=>CLASSES.frag[c]).filter(Boolean))]; if(fs.length) P.unshift(`"classe.*${fs.length>1?`(${fs.join("|")})`:fs[0]}"`); }
+  if(incU.length){ if(V.mode==="all") incU.forEach(x=>P.push(`"${x}"`)); else P.push(`"${incU.join("|")}"`); }
+  if(excU.length) P.push(`"!${excU.join("|")}"`);
   if((V.custom||"").trim()) P.push(V.custom.trim());
   return any ? P.join(" ") : "";
 }
@@ -902,16 +909,23 @@ const curJ = () => JEWELS.types.find(t=>t.key===S.jewel.type) || JEWELS.types[0]
 function jewelModRx(m,st){ let n=parseInt(st.min,10); if(!m.max||!n||n<1) return m.frag; if(S.jewel.round10&&n>=10) n=Math.floor(n/10)*10; const num=ge(n);
   if(m.frag.includes("\\d+")) return m.frag.replace("\\d+",num);
   return m.numBefore?`${num}.*${m.frag}`:`${m.frag}.*${num}`; }
+// Atziri Exchange: the lines checked in every jewel type are kept and
+// combined; "only" keeps the bases of the types that have checked lines.
+const jSelTypes = () => JEWELS.types.filter(t=>Object.values(S.jewel.mods[t.key]||{}).some(x=>x.state));
 function buildJewel(){
-  const J=S.jewel, t=curJ(), P=[];
+  const J=S.jewel, P=[];
   const r=[];
-  if(J.only){ const tl=t.key.startsWith("tl"), b=JTYPE[t.key.replace(/^tl/,"")]; if(tl) P.push(`"${b} perdue? dans"`); else { P.push(`"${b}"`); P.push(`"!s le temps"`); } }
-  const sel=J.mods[t.key]||{}, inc=[], exc=[];
-  t.mods.forEach((m,i)=>{ const st=sel[i]; if(!st) return; if(st.state==="inc") inc.push(jewelModRx(m,st)); else if(st.state==="exc") exc.push(m.frag); });
-  if(inc.length){ if(J.mode==="all") inc.forEach(x=>P.push(`"${x}"`)); else P.push(`"${inc.join("|")}"`); }
-  if(exc.length) P.push(`"!${exc.join("|")}"`);
+  const sels=jSelTypes(), types=sels.length?sels:[curJ()];
+  if(J.only){ const bs=[...new Set(types.map(t=>JTYPE[t.key.replace(/^tl/,"")]).filter(Boolean))], b=bs.length>1?`(${bs.join("|")})`:bs[0];
+    if(b){ const tl=types.every(t=>t.key.startsWith("tl")), nt=types.every(t=>!t.key.startsWith("tl"));
+      if(tl) P.push(`"${b} perdue? dans"`); else if(nt){ P.push(`"${b}"`); P.push(`"!s le temps"`); } else P.push(`"${b}"`); } }
+  const inc=[], exc=[];
+  types.forEach(t=>{ const sel=J.mods[t.key]||{}; t.mods.forEach((m,i)=>{ const st=sel[i]; if(!st) return; if(st.state==="inc") inc.push(jewelModRx(m,st)); else if(st.state==="exc") exc.push(m.frag); }); });
+  const incU=[...new Set(inc)], excU=[...new Set(exc)];
+  if(incU.length){ if(J.mode==="all") incU.forEach(x=>P.push(`"${x}"`)); else P.push(`"${incU.join("|")}"`); }
+  if(excU.length) P.push(`"!${excU.join("|")}"`);
   if(J.custom.trim()) P.push(J.custom.trim());
-  return (inc.length||exc.length||r.length&&r.length<3||J.custom.trim()) ? P.join(" ") : "";
+  return (incU.length||excU.length||r.length&&r.length<3||J.custom.trim()) ? P.join(" ") : "";
 }
 function drawJTabs(){
   const nav=$("jtabs"); nav.innerHTML="";
@@ -991,8 +1005,8 @@ function drawFav(){
   });
 }
 function favName(tab){
-  if(tab==="vendor"){ const t=curI(); const n=favName0(tab); return n.startsWith("Objets du")?`${t.name} du ${new Date().toLocaleDateString("fr-FR")}`:`${t.name} : ${n}`; }
-  if(tab==="jewel"){ const t=curJ(); const n=favName0(tab); return n.startsWith("Joyaux du")?`${t.name} du ${new Date().toLocaleDateString("fr-FR")}`:`${t.name} : ${n}`; }
+  if(tab==="vendor"){ const ks=vSelKeys(); const nm=ks.length>1?ks.map(k=>ISUBS[k].name).join(" + "):(ks.length?ISUBS[ks[0]].name:curI().name); const n=favName0(tab); return n.startsWith("Objets du")?`${nm} du ${new Date().toLocaleDateString("fr-FR")}`:`${nm} : ${n}`; }
+  if(tab==="jewel"){ const ts=jSelTypes(); const nm=ts.length>1?ts.map(t=>t.name).join(" + "):(ts.length?ts[0].name:curJ().name); const n=favName0(tab); return n.startsWith("Joyaux du")?`${nm} du ${new Date().toLocaleDateString("fr-FR")}`:`${nm} : ${n}`; }
   return favName0(tab);
 }
 function favName0(tab){

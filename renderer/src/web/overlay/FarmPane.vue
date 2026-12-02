@@ -38,6 +38,33 @@
           <i class="fas fa-trash"></i>
         </button>
         <span class="fm-sp"></span>
+        <button
+          type="button"
+          class="fm-btn fm-next"
+          :title="nextTitle"
+          @click="nextRun"
+        >
+          <i class="fas fa-forward"></i> {{ tr("Run suivante", "Next run") }}
+        </button>
+        <span class="fm-sp"></span>
+        <!-- Divines auto: Ctrl + T prices the loot, map divines = sum -->
+        <span class="fm-cap">{{ tr("Divines auto", "Auto divines") }}</span>
+        <button
+          type="button"
+          class="fm-clock"
+          :class="{ on: farm.autoDivines }"
+          :title="
+            farm.autoDivines
+              ? tr(
+                  'Divines auto activé : Ctrl + T ajoute le loot avec son prix (poe.ninja, sinon recherche trade comme Ctrl + D) et la case Divines de la map = somme des loots (clic pour couper)',
+                  'Auto divines on: Ctrl + T adds the loot with its price (poe.ninja, else a trade search like Ctrl + D) and the map Divines box = sum of the loots (click to turn off)',
+                )
+              : tr('Divines auto coupé : Ctrl + T ajoute le loot sans prix (clic pour activer)', 'Auto divines off: Ctrl + T adds the loot without price (click to turn on)')
+          "
+          @click="setAutoDivines(!farm.autoDivines)"
+        >
+          <img src="/images/divine.png" alt="" class="fm-divico" />
+        </button>
         <span class="fm-cap">{{ tr("Chrono auto", "Auto timer") }}</span>
         <button
           type="button"
@@ -46,8 +73,8 @@
           :title="
             farm.autoTimer
               ? tr(
-                  'Chrono auto activé : démarre à l\'entrée en map (clic pour couper)',
-                  'Auto timer on: starts when you enter a map (click to turn off)',
+                  'Chrono auto activé : compte seulement le temps passé dans les maps (clic pour couper)',
+                  'Auto timer on: counts only the time spent inside maps (click to turn off)',
                 )
               : tr('Chrono auto coupé (clic pour activer)', 'Auto timer off (click to turn on)')
           "
@@ -55,16 +82,20 @@
         >
           <i class="fas fa-stopwatch"></i>
         </button>
-        <span class="fm-chrono">{{ clock(t.elapsed) }}</span>
+        <span
+          class="fm-chrono"
+          :title="tr('Temps total passé dans les maps', 'Total time spent inside maps')"
+          >{{ clock(t.elapsed) }}</span
+        >
         <button type="button" class="fm-btn" @click="toggleTimer">
-          <i :class="sess.runningSince ? 'fas fa-pause' : 'fas fa-play'"></i>
-          {{ sess.runningSince ? tr("Pause", "Pause") : tr("Démarrer", "Start") }}
+          <i :class="running ? 'fas fa-pause' : 'fas fa-play'"></i>
+          {{ running ? tr("Pause", "Pause") : tr("Démarrer", "Start") }}
         </button>
         <button
           type="button"
           class="fm-btn"
-          :title="tr('Remettre le chrono à zéro', 'Reset the timer')"
-          @click="resetTimer"
+          :title="tr('Remettre à zéro le temps de toutes les maps', 'Reset the time of all maps')"
+          @click="confirmReset"
         >
           <i class="fas fa-undo"></i>
         </button>
@@ -74,16 +105,16 @@
             <b>{{ tr("Journal de farm", "Farm journal") }}</b>
             <template v-if="isFr">
               <br />1. Indique tes divines investies (waystones, tablettes…).
-              <br />2. Lance une map : avec le chrono auto ⏱, sa ligne démarre seule et prend le nom de la map.
+              <br />2. Lance une map : avec le chrono auto ⏱, sa ligne compte le temps passé dans la map (pas au repaire) et prend son nom.
               <br />3. Survole un loot en jeu et fais <b>{{ lootKey }}</b> : il s'ajoute aux loots de la map en cours.
-              <br />4. De retour au repaire, tape les divines gagnées : la map suivante attend.
+              <br />4. Tape les divines gagnées, puis <b>Run suivante</b> (ou <b>{{ nextKey || "—" }}</b> en jeu) pour passer à la ligne suivante. Sans divines tapées, la map compte 0.
               <br />« + Ajouter » crée d'autres maps, « Exporter » ouvre le tableau dans Excel.
             </template>
             <template v-else>
               <br />1. Enter the divines you invested (waystones, tablets…).
-              <br />2. Run a map: with the auto timer ⏱ its line starts by itself and takes the map name.
+              <br />2. Run a map: with the auto timer ⏱ its line counts the time spent inside the map (not in the hideout) and takes its name.
               <br />3. Hover a loot in game and press <b>{{ lootKey }}</b>: it is added to the current map.
-              <br />4. Back in your hideout, type the divines gained: the next map waits.
+              <br />4. Type the divines gained, then <b>Next run</b> (or <b>{{ nextKey || "—" }}</b> in game) to move to the next line. No divines typed: the map counts 0.
               <br />"+ Add" creates more maps, "Export" opens the table in Excel.
             </template>
           </span>
@@ -118,12 +149,18 @@
           />
         </div>
         <div class="fm-kpi">
-          <span class="fm-cap">{{ tr("Par heure", "Per hour") }}</span>
-          <b>{{ t.perHour == null ? "—" : num(t.perHour) }}</b>
+          <span class="fm-cap">{{ tr("Temps en map", "Time in maps") }}</span>
+          <b :title="tr('Total du temps passé dans les maps de la session', 'Total time spent inside the maps of the session')">{{ clock(t.elapsed) }}</b>
+          <span
+            v-if="t.perHour != null"
+            class="fm-muted"
+            :title="tr('Profit net par heure passée dans les maps (investissement des maps jouées déduit, temps au repaire non compté)', 'Net profit per hour spent inside maps (investment of the maps played taken off, hideout time not counted)')"
+            >{{ signed(t.perHour) }} {{ tr("div/h net", "div/h net") }}</span
+          >
         </div>
         <div class="fm-kpi">
           <span class="fm-cap">{{ tr("Investi / map", "Invested / map") }}</span>
-          <b>{{ t.investedPerMap == null ? "—" : num(t.investedPerMap) }}</b>
+          <b :title="tr('Divines investies réparties sur toutes les maps de la session', 'Divines invested spread over all the maps of the session')">{{ t.investedPerMap == null ? "—" : num(t.investedPerMap) }}</b>
         </div>
         <div class="fm-kpi">
           <span class="fm-cap">{{ tr("Profit moyen / map", "Avg profit / map") }}</span>
@@ -166,15 +203,35 @@
             <span class="fm-name">
               <input
                 class="fm-cell"
-                :value="m.name"
+                :value="shown(`name-${m.id}`, m.name)"
                 :placeholder="m.id === waitingId ? tr('en attente', 'waiting') : ''"
+                @focus="startEdit(`name-${m.id}`, $event)"
+                @input="draft = ($event.target as HTMLInputElement).value"
                 @change="setMapName(m.id, ($event.target as HTMLInputElement).value)"
+                @blur="endEdit"
               />
               <span v-if="m.enteredAt" class="fm-tag">{{ tr("en cours", "running") }}</span>
             </span>
-            <span class="fm-mono" :class="{ 'fm-acc': m.enteredAt }">{{
-              mapTime(m, now) ? clock(mapTime(m, now)) : ""
-            }}</span>
+            <!-- Atziri Exchange: time of a map, can be corrected by hand (minutes) -->
+            <input
+              v-if="editingTime === m.id"
+              class="ar-search fm-num fm-time-edit"
+              inputmode="decimal"
+              :value="Math.round(mapTime(m, now) / 600) / 100"
+              :title="tr('Minutes (Entrée pour valider)', 'Minutes (Enter to confirm)')"
+              @change="onTime(m.id, ($event.target as HTMLInputElement).value)"
+              @blur="editingTime = null"
+              @keydown.enter="($event.target as HTMLInputElement).blur()"
+              @keydown.esc="editingTime = null"
+            />
+            <span
+              v-else
+              class="fm-mono fm-time"
+              :class="{ 'fm-acc': m.enteredAt }"
+              :title="tr('Clic pour corriger le temps de cette map', 'Click to correct the time of this map')"
+              @click="editingTime = m.id"
+              >{{ mapTime(m, now) ? clock(mapTime(m, now)) : "—" }}</span
+            >
             <span>
               <input
                 type="text"
@@ -187,13 +244,25 @@
                 @blur="endEdit"
                 @keydown.enter="($event.target as HTMLInputElement).blur()"
               />
+              <button
+                v-if="farm.autoDivines && m.divinesManual"
+                type="button"
+                class="fm-reauto"
+                :title="tr('Valeur tapée à la main : revenir à la somme des loots', 'Typed by hand: back to the sum of the loots')"
+                @click="resetAutoDivines(m.id)"
+              >
+                <i class="fas fa-undo"></i>
+              </button>
             </span>
             <span class="fm-loots">
               <textarea
                 v-if="openLoots === m.id"
                 class="ar-search fm-loot-edit"
-                :value="m.loots.join('\n')"
+                :value="shown(`loots-${m.id}`, m.loots.join('\n'))"
                 rows="5"
+                @focus="startEdit(`loots-${m.id}`, $event)"
+                @input="draft = ($event.target as HTMLTextAreaElement).value"
+                @blur="endEdit"
                 @change="setMapLoots(m.id, ($event.target as HTMLTextAreaElement).value)"
                 @keydown.esc="openLoots = null"
               ></textarea>
@@ -244,6 +313,17 @@
         </button>
       </div>
     </div>
+    <!-- second "Run suivante": outside the scrolling list, so it never moves
+         (bottom right, above the "+ Ajouter / Exporter" bar, left of the ✕) -->
+    <button
+      type="button"
+      class="fm-btn fm-next fm-float"
+      :title="nextTitle"
+      @mousedown.prevent
+      @click="nextRunFromFloat"
+    >
+      <i class="fas fa-forward"></i> {{ tr("Run suivante", "Next run") }}
+    </button>
   </div>
 </template>
 
@@ -271,9 +351,14 @@ import {
   setMapName,
   setMapDivines,
   setMapLoots,
+  setMapTime,
   toggleTimer,
   resetTimer,
+  nextRun,
+  timerRunning,
   setAutoTimer,
+  setAutoDivines,
+  resetAutoDivines,
   exportCsv,
 } from "./atziri-farm";
 
@@ -297,6 +382,7 @@ onUnmounted(() => clearInterval(timer));
 
 const t = computed(() => totals(sess.value, now.value));
 const waitingId = computed(() => waitingMapId(sess.value));
+const running = computed(() => timerRunning(sess.value));
 const openLoots = shallowRef<number | null>(null);
 const addCount = shallowRef(5);
 const renaming = shallowRef(false);
@@ -309,6 +395,28 @@ const lootKey = computed(() => {
   } catch {
     return "Ctrl + T";
   }
+});
+const nextKey = computed(() => {
+  try {
+    const w = AppConfig("item-check") as ItemCheckWidget | undefined;
+    return w?.atziriFarmNextKey ?? "Ctrl + Alt + N";
+  } catch {
+    return "Ctrl + Alt + N";
+  }
+});
+// floating button: the Divines box being typed in is left first (its value is
+// already saved at each key), then the same action as the top button
+function nextRunFromFloat() {
+  const el = document.activeElement as HTMLElement | null;
+  if (el && el.tagName === "INPUT") el.blur();
+  nextRun();
+}
+const nextTitle = computed(() => {
+  const base = tr(
+    "Map terminée : la ligne suivante devient la run en cours (divines vides = 0)",
+    "Map done: the next line becomes the current run (empty divines = 0)",
+  );
+  return nextKey.value ? `${base} · ${nextKey.value}` : base;
 });
 
 function num(n: number) {
@@ -375,6 +483,14 @@ function endEdit() {
   editing.value = null;
 }
 
+// map whose time is being corrected by hand
+const editingTime = shallowRef<number | null>(null);
+function onTime(id: number, raw: string) {
+  const v = parseNum(raw);
+  if (v != null && v >= 0) setMapTime(id, v);
+  editingTime.value = null;
+}
+
 function onDivines(id: number, raw: string) {
   setMapDivines(id, parseNum(raw));
 }
@@ -391,6 +507,18 @@ function doRename() {
   renameSession(renameText.value);
   renaming.value = false;
 }
+async function confirmReset() {
+  if (
+    await askConfirm(
+      tr(
+        "Remettre à zéro le temps de toutes les maps de cette session ?",
+        "Reset the time of all the maps of this session?",
+      ),
+    )
+  ) {
+    resetTimer();
+  }
+}
 async function confirmDelete() {
   if (
     await askConfirm(
@@ -406,6 +534,12 @@ async function confirmDelete() {
 </script>
 
 <style lang="postcss">
+.fm-time {
+  cursor: pointer;
+}
+.fm-time-edit {
+  width: 4.5rem;
+}
 .fm {
   overflow: auto;
 }
@@ -456,6 +590,10 @@ async function confirmDelete() {
 .fm-danger:hover {
   border-color: #d9584a;
   color: #d9584a;
+}
+.fm .fm-next {
+  border-color: var(--accent);
+  color: var(--accent);
 }
 .fm-cap {
   font-size: 0.68rem;
@@ -679,5 +817,74 @@ async function confirmDelete() {
 .fm-x:hover {
   color: #d9584a;
   opacity: 1;
+}
+/* the list scrolls inside .fm-wrap, the floating button stays put */
+.fm {
+  position: relative;
+  overflow: hidden;
+}
+.fm > .fm-wrap {
+  min-height: 0;
+  max-height: 100%;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+/* in the height-limited box, the parts keep their size (no squeezed table) */
+.fm > .fm-wrap > * {
+  flex-shrink: 0;
+}
+.fm > .fm-btn.fm-float {
+  position: absolute;
+  right: 3.6rem;
+  bottom: 5rem;
+  z-index: 5;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.65);
+  background: rgb(var(--c-gray-900) / 0.96);
+}
+/* fixed top (bar, cards, column titles): only the list of runs scrolls */
+.fm > .fm-wrap {
+  overflow: hidden;
+}
+.fm > .fm-wrap > .fm-table {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+.fm > .fm-wrap .fm-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding-bottom: 3.2rem; /* room under the last run for the floating button */
+}
+.fm-divico {
+  flex: none;
+  display: block;
+  width: 18px !important;
+  min-width: 18px;
+  max-width: none !important;
+  height: 18px;
+  object-fit: contain;
+}
+/* labels and round buttons of the bar never squeeze or overlap */
+.fm-head .fm-cap {
+  flex: none;
+  white-space: nowrap;
+}
+.fm-head .fm-clock {
+  flex: none;
+}
+.fm-head .fm-clock + .fm-cap {
+  margin-left: 6px;
+}
+.fm-clock:not(.on) .fm-divico {
+  opacity: 0.45;
+  filter: grayscale(1);
+}
+.fm-reauto {
+  margin-left: 4px;
+  font-size: 11px;
+  color: var(--muted);
+}
+.fm-reauto:hover {
+  color: var(--accent);
 }
 </style>

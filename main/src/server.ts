@@ -136,12 +136,19 @@ export function onEventAnyClient<Name extends IpcEvent["name"]>(
   evBus.on(name, cb);
 }
 
+// Atziri Exchange: sockets of the detached Shift + Space window
+const hubClients = new Set<WebSocket>();
+
 export function sendEventTo(
-  target: "last-active" | "any" | "broadcast",
+  target: "last-active" | "any" | "broadcast" | "hub",
   event: IpcEvent,
 ) {
   const msg = JSON.stringify(event);
-  if (target === "broadcast") {
+  if (target === "hub") {
+    for (const client of hubClients) {
+      client.send(msg);
+    }
+  } else if (target === "broadcast") {
     for (const client of websocketServer.clients) {
       client.send(msg);
     }
@@ -169,6 +176,9 @@ server.on("upgrade", (req, socket, head) => {
   });
 });
 
+/** true when the fixed port was busy and the page runs on another one */
+export let atziriPortBusy = false;
+
 export async function startServer(
   appUpdater: AppUpdater,
   logger: Logger,
@@ -179,6 +189,7 @@ export async function startServer(
     // the detached window never takes over the hotkey results (Ctrl + D...)
     const isHub = req.url === "/events?hub=1";
     if (!isHub || !lastActiveClient) lastActiveClient = socket;
+    if (isHub) hubClients.add(socket);
     socket.on("message", (bytes) => {
       // eslint-disable-next-line @typescript-eslint/no-base-to-string
       const event = JSON.parse(bytes.toString("utf-8")) as IpcEvent;
@@ -188,6 +199,7 @@ export async function startServer(
       evBus.emit(event.name, event.payload);
     });
     socket.on("close", () => {
+      hubClients.delete(socket);
       const clients = websocketServer.clients;
       if (clients.size === 1) {
         lastActiveClient = clients.values().next().value!;
@@ -235,15 +247,26 @@ export async function startServer(
       });
     });
 
-  try {
-    return await listen(port);
-  } catch (e) {
-    // fixed port busy: fall back to any free port
-    if (port === ATZIRI_PORT && (e as NodeJS.ErrnoException).code === "EADDRINUSE") {
+  // fixed port busy: often the previous Atziri still closing, so try again
+  // for a few seconds before giving up
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await listen(port);
+    } catch (e) {
+      const busy =
+        port === ATZIRI_PORT &&
+        (e as NodeJS.ErrnoException).code === "EADDRINUSE";
+      if (!busy) throw e;
+      if (attempt < 5) {
+        await new Promise((resolve) => setTimeout(resolve, 1000));
+        continue;
+      }
+      // still busy: start anyway on a free port, the page then says that the
+      // saved data is not visible (see atziriPortBusy and atziri-storage.ts)
       logger.write(`warn [Server] Port ${ATZIRI_PORT} busy, using a random port.`);
+      atziriPortBusy = true;
       return await listen(0);
     }
-    throw e;
   }
 }
 

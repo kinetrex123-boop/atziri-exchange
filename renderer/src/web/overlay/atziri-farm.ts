@@ -3,7 +3,10 @@
 // loots, time), totals. Saved on this PC (localStorage) and kept in sync
 // between the overlay and the detached window.
 import { shallowRef, computed } from "vue";
+import { readJson, writeItem, setAside, guardVersion, DATA_VERSION } from "@/web/atziri-storage";
 import type { ClientLogEvent } from "@ipc/types";
+import { autoMapDivines, isPending } from "./atziri-farm-loot";
+import { isMapArea, prettyZone } from "./atziri-farm-zones";
 
 export interface FarmMap {
   id: number;
@@ -11,6 +14,8 @@ export interface FarmMap {
   nameAuto: boolean; // filled from the game log, can be replaced
   divines: number | null; // null: map still waiting to be filled
   loots: string[];
+  /** "Divines auto": the divines were typed by hand, the loot sum is not used */
+  divinesManual?: boolean;
   timeMs: number; // time spent inside the map
   enteredAt: number | null; // inside the map since (auto timer)
 }
@@ -20,14 +25,21 @@ export interface FarmSession {
   title: string;
   invested: number;
   maps: FarmMap[];
-  elapsedMs: number; // session timer, paused part
-  runningSince: number | null;
+  /** map of the current run (moved on by the "Run suivante" button) */
+  currentMapId?: number | null;
+  // timer of the first versions, no longer used: the session time is now
+  // the sum of the time spent inside the maps
+  elapsedMs?: number;
+  runningSince?: number | null;
 }
 
 interface FarmState {
+  v?: number; // version of this structure (atziri-storage DATA_VERSION)
   sessions: FarmSession[];
   currentId: number;
   autoTimer: boolean;
+  /** Ctrl + T prices the loot, the map divines = sum of the loot prices */
+  autoDivines?: boolean;
 }
 
 const KEY = "atziri-farm";
@@ -47,47 +59,104 @@ function emptyMap(): FarmMap {
 }
 
 export function newSession(title: string, count = 5): FarmSession {
+  const maps = Array.from({ length: count }, emptyMap);
   return {
     id: newId(),
     title,
     invested: 0,
-    maps: Array.from({ length: count }, emptyMap),
-    elapsedMs: 0,
-    runningSince: null,
+    maps,
+    currentMapId: maps[0].id,
   };
 }
 
-function load(): FarmState {
+// While a map timer runs, the overlay notes every minute that it is still
+// alive. A timer found running at launch (game or PC closed inside a map) is
+// closed at the last sign of life, not counted until now (audit F1).
+const ALIVE_KEY = "atziri-farm-alive";
+const ALIVE_EVERY_MS = 60 * 1000;
+
+/** Closes the timers left running, at `until` (never before they started) */
+export function closeStaleTimers(state: FarmState, until: number) {
+  let changed = false;
+  for (const sess of state.sessions) {
+    for (const m of sess.maps) {
+      if (m.enteredAt == null) continue;
+      m.timeMs += Math.max(0, until - m.enteredAt);
+      m.enteredAt = null;
+      changed = true;
+    }
+  }
+  return changed;
+}
+
+function lastAlive() {
+  const v = Number(localStorage.getItem(ALIVE_KEY));
+  return Number.isFinite(v) && v > 0 ? v : 0;
+}
+
+function load(atLaunch = false): FarmState {
   try {
-    const s = JSON.parse(localStorage.getItem(KEY) ?? "null");
+    const { value, raw } = readJson(KEY);
+    // saved by a newer version: a copy is kept aside first
+    guardVersion(KEY, value, raw);
+    const s = value as Partial<FarmState> | null;
+    if (raw != null && !(s && Array.isArray(s.sessions)))
+      setAside(KEY, raw); // unreadable journal: never lost
     if (s && Array.isArray(s.sessions) && s.sessions.length) {
-      return {
+      const state: FarmState = {
+        v: DATA_VERSION,
         sessions: s.sessions,
         currentId: s.currentId ?? s.sessions[0].id,
         autoTimer: s.autoTimer !== false,
+        autoDivines: s.autoDivines === true,
       };
+      // the time since the last sign of life (plus one minute at most) was
+      // spent with the app or the PC closed: not inside the map
+      if (atLaunch && closeStaleTimers(state, lastAlive() + ALIVE_EVERY_MS)) {
+        writeItem(KEY, JSON.stringify(state));
+      }
+      return state;
     }
   } catch {
     // unreadable storage
   }
   const first = newSession("Session 1");
-  return { sessions: [first], currentId: first.id, autoTimer: true };
+  return {
+    v: DATA_VERSION,
+    sessions: [first],
+    currentId: first.id,
+    autoTimer: true,
+  };
 }
 
-export const farm = shallowRef<FarmState>(load());
+// only the main overlay window closes the timers left open (the detached
+// window opening later must not stop a map that is really running)
+// (no window in the tests)
+const isMainWindow =
+  typeof window !== "undefined" &&
+  !new URLSearchParams(window.location.search).has("atziri");
+export const farm = shallowRef<FarmState>(load(isMainWindow));
 
-function save() {
+setInterval(() => {
+  if (!farm.value.sessions.some((sess) => timerRunning(sess))) return;
   try {
-    localStorage.setItem(KEY, JSON.stringify(farm.value));
+    localStorage.setItem(ALIVE_KEY, String(Date.now()));
   } catch {
     // storage unavailable
   }
+}, ALIVE_EVERY_MS);
+
+function save() {
+  // a failed write is shown on the page (atziri-storage)
+  writeItem(KEY, JSON.stringify({ ...farm.value, v: DATA_VERSION }));
 }
 
 // the other window (overlay / detached window) changed the data
-window.addEventListener("storage", (e) => {
-  if (e.key === KEY) farm.value = load();
-});
+if (typeof window !== "undefined") {
+  window.addEventListener("storage", (e) => {
+    if (e.key === KEY) farm.value = load();
+  });
+}
 
 /** Applies a change to the state, then saves it */
 export function update(fn: (s: FarmState) => void) {
@@ -107,18 +176,32 @@ function cur(s: FarmState) {
   return s.sessions.find((x) => x.id === s.currentId) ?? s.sessions[0];
 }
 
-/** The map waiting to be filled: first one without divines */
+/**
+ * The map of the current run: the one chosen by "Run suivante" (sessions of
+ * the first versions: the first map without divines).
+ */
 function waitingMap(sess: FarmSession, create = true): FarmMap | undefined {
-  let m = sess.maps.find((x) => x.divines == null);
+  let m =
+    sess.maps.find((x) => x.id === sess.currentMapId) ??
+    sess.maps.find((x) => x.divines == null);
   if (!m && create) {
     m = emptyMap();
     sess.maps.push(m);
   }
+  if (m) sess.currentMapId = m.id;
   return m;
 }
 
 export function waitingMapId(sess: FarmSession) {
-  return sess.maps.find((x) => x.divines == null)?.id;
+  return (
+    sess.maps.find((x) => x.id === sess.currentMapId) ??
+    sess.maps.find((x) => x.divines == null)
+  )?.id;
+}
+
+/** true while the time of a map is counted */
+export function timerRunning(sess: FarmSession) {
+  return sess.maps.some((m) => m.enteredAt != null);
 }
 
 // ---- totals ----
@@ -126,18 +209,43 @@ export function totals(sess: FarmSession, now: number) {
   const done = sess.maps.filter((m) => m.divines != null);
   const gained = done.reduce((a, m) => a + (m.divines ?? 0), 0);
   const profit = gained - sess.invested;
-  const elapsed =
-    sess.elapsedMs + (sess.runningSince ? now - sess.runningSince : 0);
+  // session time = time spent inside the maps only
+  const elapsed = sess.maps.reduce((a, m) => a + mapTime(m, now), 0);
   const hours = elapsed / 3600000;
+  // the investment is spread over all the maps of the session (the lines
+  // planned), not only over the ones already filled (audit F5)
+  const planned = Math.max(sess.maps.length, done.length);
+  const investedPerMap = planned ? sess.invested / planned : null;
   return {
     done: done.length,
     gained,
     profit,
     elapsed,
-    perHour: hours > 1 / 60 ? gained / hours : null,
-    investedPerMap: done.length ? sess.invested / done.length : null,
-    profitPerMap: done.length ? profit / done.length : null,
+    // net: the investment of the maps played is taken off (time in maps only,
+    // the time in the hideout is not counted)
+    perHour:
+      hours > 1 / 60
+        ? (gained - (investedPerMap ?? 0) * done.length) / hours
+        : null,
+    investedPerMap,
+    profitPerMap:
+      done.length && investedPerMap != null
+        ? gained / done.length - investedPerMap
+        : null,
   };
+}
+
+/** Time of a map typed by hand (minutes), the map timer is stopped */
+export function setMapTime(id: number, minutes: number | null) {
+  update((s) => {
+    const m = cur(s).maps.find((x) => x.id === id);
+    if (!m) return;
+    m.enteredAt = null;
+    m.timeMs =
+      minutes != null && Number.isFinite(minutes) && minutes >= 0
+        ? Math.round(minutes * 60000)
+        : 0;
+  });
 }
 
 export function mapTime(m: FarmMap, now: number) {
@@ -203,16 +311,84 @@ export function setMapName(id: number, name: string) {
   });
 }
 
-/** Divines gained by a map: filling it closes its timer */
+/** Divines gained by a map (the next run starts only with "Run suivante") */
 export function setMapDivines(id: number, value: number | null) {
   update((s) => {
     const m = cur(s).maps.find((x) => x.id === id);
     if (!m) return;
     m.divines = value != null && Number.isFinite(value) ? value : null;
-    if (m.divines != null && m.enteredAt) {
-      m.timeMs += Date.now() - m.enteredAt;
+    // "Divines auto": a value typed by hand wins over the loot sum; emptied,
+    // the box goes back to the sum
+    if (s.autoDivines) {
+      m.divinesManual = m.divines != null;
+      applyAutoDivines(s, m);
+    }
+  });
+}
+
+/** "Divines auto": the map divines follow the sum of its loot prices */
+function applyAutoDivines(s: FarmState, m: FarmMap) {
+  if (!s.autoDivines) return;
+  m.divines = autoMapDivines(m.divines, m.divinesManual === true, m.loots);
+}
+
+export function setAutoDivines(on: boolean) {
+  update((s) => {
+    s.autoDivines = on;
+    if (on) applyAutoDivines(s, waitingMap(cur(s))!);
+  });
+}
+
+/** back to the loot sum after a value typed by hand */
+export function resetAutoDivines(id: number) {
+  update((s) => {
+    const m = cur(s).maps.find((x) => x.id === id);
+    if (!m) return;
+    m.divinesManual = false;
+    applyAutoDivines(s, m);
+  });
+}
+
+/** the price of a loot arrived (or failed): replaces its waiting line */
+export function setLootPrice(mapId: number, token: string, line: string) {
+  update((s) => {
+    for (const sess of s.sessions) {
+      const m = sess.maps.find((x) => x.id === mapId);
+      if (!m) continue;
+      const i = m.loots.findIndex((l) => isPending(l, token));
+      if (i === -1) return; // edited or removed in the meantime
+      m.loots[i] = line;
+      applyAutoDivines(s, m);
+      return;
+    }
+  });
+}
+
+/**
+ * "Run suivante" button: the current map is finished, the next line becomes
+ * the current run (created if needed). Still inside a map: the time goes on
+ * on the new line.
+ */
+export function nextRun() {
+  update((s) => {
+    const sess = cur(s);
+    const now = Date.now();
+    const m = waitingMap(sess)!;
+    // no divines typed for the finished map: it counts as 0
+    if (m.divines == null) m.divines = 0;
+    const running = m.enteredAt != null;
+    if (m.enteredAt) {
+      m.timeMs += now - m.enteredAt;
       m.enteredAt = null;
     }
+    const i = sess.maps.indexOf(m);
+    let next = sess.maps[i + 1];
+    if (!next) {
+      next = emptyMap();
+      sess.maps.push(next);
+    }
+    sess.currentMapId = next.id;
+    if (running) next.enteredAt = now;
   });
 }
 
@@ -224,35 +400,49 @@ export function setMapLoots(id: number, text: string) {
         .split("\n")
         .map((l) => l.trim())
         .filter(Boolean);
+      applyAutoDivines(s, m);
     }
   });
 }
 
 /** Ctrl + T: adds an item to the loots of the map waiting to be filled */
-export function addLoot(label: string) {
+export function addLoot(label: string): number {
+  let mapId = 0;
   update((s) => {
     const m = waitingMap(cur(s))!;
     m.loots.push(label);
+    applyAutoDivines(s, m);
+    mapId = m.id;
   });
+  return mapId;
 }
 
+/** Start / Pause by hand: counts the time of the current map */
 export function toggleTimer() {
   update((s) => {
     const sess = cur(s);
-    if (sess.runningSince) {
-      sess.elapsedMs += Date.now() - sess.runningSince;
-      sess.runningSince = null;
+    const now = Date.now();
+    if (timerRunning(sess)) {
+      for (const m of sess.maps) {
+        if (m.enteredAt) {
+          m.timeMs += now - m.enteredAt;
+          m.enteredAt = null;
+        }
+      }
     } else {
-      sess.runningSince = Date.now();
+      waitingMap(sess)!.enteredAt = now;
     }
   });
 }
 
+/** Back to zero: the times of all the maps of the session */
 export function resetTimer() {
   update((s) => {
-    const sess = cur(s);
-    sess.elapsedMs = 0;
-    sess.runningSince = sess.runningSince ? Date.now() : null;
+    const now = Date.now();
+    for (const m of cur(s).maps) {
+      m.timeMs = 0;
+      if (m.enteredAt) m.enteredAt = now;
+    }
   });
 }
 
@@ -265,27 +455,15 @@ export function setAutoTimer(on: boolean) {
 // ---- automatic timer from the game log ----
 let inMapSince = 0; // when the current map zone was entered (for its name)
 
-function isMapZone(zone: string) {
-  const z = zone.toLowerCase();
-  return z.startsWith("map") && !z.includes("hideout") && !z.includes("town");
-}
-
-function prettyZone(zone: string) {
-  const z = zone.replace(/^map_?/i, "");
-  return z.charAt(0).toUpperCase() + z.slice(1);
-}
-
 /** Called for zone changes read in the game log (overlay window only) */
 export function handleFarmLogEvent(e: ClientLogEvent) {
   if (!farm.value.autoTimer) return;
   const now = Date.now();
   if (e.type === "load-zone") {
-    if (isMapZone(e.zone)) {
+    if (isMapArea(e.zone, e.areaLevel)) {
       inMapSince = now;
       update((s) => {
-        const sess = cur(s);
-        if (!sess.runningSince) sess.runningSince = now;
-        const m = waitingMap(sess)!;
+        const m = waitingMap(cur(s))!;
         if (!m.enteredAt) m.enteredAt = now;
         if (!m.name) {
           m.name = prettyZone(e.zone);

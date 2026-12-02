@@ -1,4 +1,5 @@
 import { reactive as deepReactive, shallowRef, toRaw } from "vue";
+import { onWrongAddress } from "./atziri-storage";
 import isDeepEqual from "fast-deep-equal";
 import { Host } from "@/web/background/IPC";
 import { HostConfig, ShortcutAction } from "@ipc/types";
@@ -94,6 +95,9 @@ export async function initConfig() {
  * connection to the main process is up (saveConfig needs it).
  */
 export function atziriMigrations() {
+  // on another address than usual (port busy), the flags below look unset:
+  // replaying the migrations would undo the player's own settings
+  if (onWrongAddress()) return;
   // trade site in English (www.pathofexile.com) by default;
   // can still be changed in Settings > General
   try {
@@ -140,6 +144,11 @@ export function atziriMigrations() {
   const itemCheck = AppConfig("item-check") as ItemCheckWidget | undefined;
   if (itemCheck && itemCheck.atziriFarmKey === undefined) {
     itemCheck.atziriFarmKey = "Ctrl + T";
+    saveConfig();
+  }
+  // Farm tab: "next run" hotkey, Ctrl + Alt + N by default
+  if (itemCheck && itemCheck.atziriFarmNextKey === undefined) {
+    itemCheck.atziriFarmNextKey = "Ctrl + Alt + N";
     saveConfig();
   }
   // Path of Building comparison hotkey, Ctrl + B by default
@@ -841,6 +850,12 @@ function getConfigForHost(): HostConfig {
     actions.push({
       shortcut: itemCheck.atziriFarmKey,
       action: { type: "copy-item", target: "atziri-farm-loot" },
+    });
+  }
+  if (itemCheck.atziriFarmNextKey) {
+    actions.push({
+      shortcut: itemCheck.atziriFarmNextKey,
+      action: { type: "trigger-event", target: "atziri-farm-next" },
     });
   }
   if (itemCheck.stashSearchKey) {

@@ -38,3 +38,8 @@ docs/.vitepress/cache
 sauvegarde-avant-refonte-E/
 maquettes-animees/
 
+
+# Atziri: copies de sauvegarde locales et sorties de build
+sauvegarde-*/
+maquettes-ctrl-d/
+/build-*.log

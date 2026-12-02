@@ -10,7 +10,7 @@
       :aria-selected="hubTab === v.tab"
       @click="hubTab = v.tab"
     >
-      <i class="fas" :class="v.icon"></i> {{ tr(v.fr, v.en) }}
+      <i v-if="v.icon" class="fas" :class="v.icon"></i> {{ tr(v.fr, v.en) }}
     </button>
   </div>
 </template>

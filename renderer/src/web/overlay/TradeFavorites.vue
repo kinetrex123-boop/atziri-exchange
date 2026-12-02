@@ -1,5 +1,6 @@
 <template>
-  <!-- Atziri Exchange: favourite trade searches (Trade tab of Shift + Space) -->
+  <!-- Atziri Exchange: favourite trade searches (Trade tab of Shift + Space),
+       and favourite builds of the Mobalytics view (same list, its own storage) -->
   <div class="tf">
     <button
       type="button"
@@ -17,10 +18,10 @@
 
     <div v-if="open" class="tf-panel">
       <div class="tf-head">
-        <span class="fm-cap">{{ tr("Recherches favorites", "Favourite searches") }}</span>
+        <span class="fm-cap">{{ text.title }}</span>
         <span class="fm-sp"></span>
         <button v-if="!form" type="button" class="fm-btn" @click="startAdd('')">
-          + {{ tr("Coller un lien trade", "Paste a trade link") }}
+          + {{ text.paste }}
         </button>
       </div>
       <div v-if="favs.length" class="tf-list">
@@ -41,7 +42,7 @@
           ref="urlEl"
           v-model.trim="form.url"
           class="ar-search cr-mt"
-          :placeholder="tr('Lien trade : https://www.pathofexile.com/trade2/search/…', 'Trade link: https://www.pathofexile.com/trade2/search/…')"
+          :placeholder="text.urlHint"
           @keydown.enter="save"
           @keydown.esc="form = null"
         />
@@ -49,7 +50,7 @@
           ref="nameEl"
           v-model="form.name"
           class="ar-search cr-mt"
-          :placeholder="tr('Nom (ex. Waystones T15 bon prix)', 'Name (e.g. Cheap T15 waystones)')"
+          :placeholder="text.nameHint"
           @keydown.enter="save"
           @keydown.esc="form = null"
         />
@@ -83,7 +84,7 @@ import { computed, ref, shallowRef, nextTick } from "vue";
 import { tr, isFrench } from "@/web/atziri-lang";
 import { CRAFT_BASE_ICONS, TRADE_EXTRA_ICONS, baseIcon } from "./atziri-craft-icons";
 import { askConfirm } from "./atziri-confirm";
-import { isTradeUrl } from "./atziri-hub";
+import { isTradeUrl, isMobalyticsUrl } from "./atziri-hub";
 
 interface TradeFav {
   id: number;
@@ -92,12 +93,47 @@ interface TradeFav {
   icon?: string;
 }
 
-const props = defineProps<{ currentUrl: string }>();
+const props = defineProps<{
+  currentUrl: string;
+  /** which list: trade searches (default) or Mobalytics builds */
+  kind?: "trade" | "mobalytics";
+}>();
 const emit = defineEmits<{ (e: "go", url: string): void }>();
 
 const isFr = computed(() => isFrench());
 const ICONS = [...CRAFT_BASE_ICONS, ...TRADE_EXTRA_ICONS];
-const KEY = "atziri-trade-favs";
+const isBuilds = props.kind === "mobalytics";
+const KEY = isBuilds ? "atziri-mobalytics-favs" : "atziri-trade-favs";
+const validUrl = isBuilds ? isMobalyticsUrl : isTradeUrl;
+const text = computed(() =>
+  isBuilds
+    ? {
+        title: tr("Builds favoris", "Favourite builds"),
+        paste: tr("Coller un lien Mobalytics", "Paste a Mobalytics link"),
+        urlHint: tr(
+          "Lien Mobalytics : https://mobalytics.gg/poe-2/builds/…",
+          "Mobalytics link: https://mobalytics.gg/poe-2/builds/…",
+        ),
+        nameHint: tr("Nom (ex. Lancier foudre)", "Name (e.g. Lightning spear)"),
+        badUrl: tr(
+          "Colle un lien du site Mobalytics (mobalytics.gg/…).",
+          "Paste a link from the Mobalytics site (mobalytics.gg/…).",
+        ),
+      }
+    : {
+        title: tr("Recherches favorites", "Favourite searches"),
+        paste: tr("Coller un lien trade", "Paste a trade link"),
+        urlHint: tr(
+          "Lien trade : https://www.pathofexile.com/trade2/search/…",
+          "Trade link: https://www.pathofexile.com/trade2/search/…",
+        ),
+        nameHint: tr("Nom (ex. Waystones T15 bon prix)", "Name (e.g. Cheap T15 waystones)"),
+        badUrl: tr(
+          "Colle un lien du site trade (pathofexile.com/trade2/…).",
+          "Paste a link from the trade site (pathofexile.com/trade2/…).",
+        ),
+      },
+);
 
 function load(): TradeFav[] {
   try {
@@ -142,7 +178,7 @@ function starCurrent() {
   startAdd(props.currentUrl);
 }
 function startAdd(url: string) {
-  form.value = { id: null, url, name: "", icon: "armour" };
+  form.value = { id: null, url, name: "", icon: isBuilds ? "mobalytics" : "armour" };
   error.value = "";
   nextTick(() => (url ? nameEl.value : urlEl.value)?.focus());
 }
@@ -153,11 +189,8 @@ function startEdit(f: TradeFav) {
 function save() {
   const f = form.value;
   if (!f) return;
-  if (!isTradeUrl(f.url)) {
-    error.value = tr(
-      "Colle un lien du site trade (pathofexile.com/trade2/…).",
-      "Paste a link from the trade site (pathofexile.com/trade2/…).",
-    );
+  if (!validUrl(f.url)) {
+    error.value = text.value.badUrl;
     return;
   }
   const name = f.name.trim() || `${tr("Favori", "Favourite")} ${favs.value.length + 1}`;

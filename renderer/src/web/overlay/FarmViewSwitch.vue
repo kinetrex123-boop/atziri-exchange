@@ -17,6 +17,14 @@
     >
       <i class="fas fa-th-large"></i> {{ tr("Setup", "Setup") }}
     </button>
+    <button
+      type="button"
+      role="tab"
+      :aria-selected="farmView === 'stats'"
+      @click="farmView = 'stats'"
+    >
+      <i class="fas fa-chart-line"></i> {{ tr("Stats", "Stats") }}
+    </button>
   </div>
 </template>
 

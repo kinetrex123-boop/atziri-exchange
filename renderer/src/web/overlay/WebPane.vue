@@ -31,8 +31,13 @@
         <i :class="copied ? 'fas fa-check' : 'far fa-copy'"></i>
         {{ copied ? tr("Copié !", "Copied!") : tr("Copier l'URL", "Copy URL") }}
       </button>
-      <!-- Trade: favourite searches instead of "open in my browser" -->
-      <TradeFavorites v-if="tab.id === 'trade'" :current-url="addressInput" @go="load" />
+      <!-- Trade and Mobalytics: favourites instead of "open in my browser" -->
+      <TradeFavorites
+        v-if="tab.id === 'trade' || tab.id === 'mobalytics'"
+        :kind="tab.id"
+        :current-url="addressInput"
+        @go="load"
+      />
       <button
         v-else
         type="button"

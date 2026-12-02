@@ -3,13 +3,20 @@ import { shallowRef, watch } from "vue";
 import { isFrench } from "@/web/atziri-lang";
 import { poeWebApi } from "@/web/Config";
 
-export type WebTabId = "poedb" | "craft" | "ninja" | "trade" | "regexeng";
+export type WebTabId =
+  | "poedb"
+  | "craft"
+  | "ninja"
+  | "mobalytics"
+  | "trade"
+  | "regexeng";
 export type HubTab =
   | "market"
   | "regex"
   | "farm"
   | "stats"
   | "crafttrack"
+  | "methods"
   | "history"
   | "well"
   | "runes"
@@ -35,6 +42,13 @@ export const WEB_TABS: WebTab[] = [
     label: "poe.ninja",
     home: "https://poe.ninja/poe2/economy",
     icon: "fa-chart-line",
+  },
+  // builds guides, in the poe.ninja button (between poe.ninja and Stats)
+  {
+    id: "mobalytics",
+    label: "Mobalytics",
+    home: "https://mobalytics.gg/poe-2/starter-builds",
+    icon: "atz-ico-mobalytics",
   },
   {
     id: "trade",
@@ -163,15 +177,29 @@ export function isTradeUrl(url: string): boolean {
   }
 }
 
+/** a page of the Mobalytics site (builds guides of the poe.ninja button) */
+export function isMobalyticsUrl(url: string): boolean {
+  try {
+    const u = new URL(url);
+    return (
+      u.protocol === "https:" &&
+      (u.hostname === "mobalytics.gg" || u.hostname.endsWith(".mobalytics.gg"))
+    );
+  } catch {
+    return false;
+  }
+}
+
 /** true while the Shift + Space page is on screen (overlay open, or its own window shown) */
 export const hubVisible = shallowRef(false);
 
 /** Farm tab: farming journal or setup cards (remembered on this PC) */
-export type FarmView = "journal" | "setup";
+export type FarmView = "journal" | "setup" | "stats";
 const FARM_VIEW_KEY = "atziri-farm-view";
 function loadFarmView(): FarmView {
   try {
-    return localStorage.getItem(FARM_VIEW_KEY) === "setup" ? "setup" : "journal";
+    const v = localStorage.getItem(FARM_VIEW_KEY);
+    return v === "setup" || v === "stats" ? v : "journal";
   } catch {
     return "journal";
   }
@@ -191,18 +219,26 @@ watch(farmView, (v) => {
  */
 export interface TabView {
   tab: HubTab;
-  icon: string;
+  /** none: text only (Regex button) */
+  icon?: string;
   fr: string;
   en: string;
 }
 export const TAB_GROUPS: Record<string, TabView[]> = {
   craft: [
-    { tab: "craft", icon: "fa-hammer", fr: "Craft of Exile", en: "Craft of Exile" },
+    { tab: "methods", icon: "fa-book-open", fr: "Méthodes", en: "Methods" },
     { tab: "crafttrack", icon: "fa-flask", fr: "Suivi", en: "Tracking" },
+    { tab: "craft", icon: "fa-hammer", fr: "Craft of Exile", en: "Craft of Exile" },
   ],
   ninja: [
     { tab: "ninja", icon: "fa-chart-line", fr: "poe.ninja", en: "poe.ninja" },
+    { tab: "mobalytics", icon: "atz-ico-mobalytics", fr: "Mobalytics", en: "Mobalytics" },
     { tab: "stats", icon: "fa-chart-bar", fr: "Stats", en: "Stats" },
+  ],
+  // Regex button: poe2.re (English) and the Atziri Regex page (French)
+  regex: [
+    { tab: "regexeng", fr: "Regex ENG", en: "Regex ENG" },
+    { tab: "regex", fr: "Regex FR", en: "Regex FR" },
   ],
   abyss: [
     { tab: "well", icon: "fa-skull", fr: "Well of Souls", en: "Well of Souls" },

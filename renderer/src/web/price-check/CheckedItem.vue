@@ -83,6 +83,7 @@ import PriceTrend from "./trends/PriceTrend.vue";
 import PriceHero from "./PriceHero.vue";
 import { clearTradeSummary } from "./atziri-price-summary";
 import FiltersBlock from "./filters/FiltersBlock.vue";
+import { exactValues, applyExact } from "./filters/atziri-exact";
 import { createPresets } from "./filters/create-presets";
 import PricePrediction from "./price-prediction/PricePrediction.vue";
 import StackValue from "./stack-value/StackValue.vue";
@@ -193,6 +194,10 @@ export default defineComponent({
           // Ctrl + D (upstream only did it for uniques and a few categories)
           doSearch.value = true;
         }
+
+        // Atziri Exchange: "Valeur exacte" kept on from a previous Ctrl + D:
+        // the values are set before the first search (no second request)
+        if (exactValues.value) applyExact(itemStats.value);
 
         tradeAPI.value = apiToSatisfySearch(
           props.item,

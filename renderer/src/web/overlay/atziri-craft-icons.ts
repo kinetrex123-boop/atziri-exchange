@@ -57,6 +57,8 @@ export const CRAFT_BASE_ICONS: BaseIcon[] = [
 
 /** extra icons for the Trade favourites */
 export const TRADE_EXTRA_ICONS: BaseIcon[] = [
+  // Atziri Exchange: own drawing (public/images/mobalytics.svg), favourite builds
+  { id: "mobalytics", fr: "Mobalytics", en: "Mobalytics", img: "/images/mobalytics.svg" },
   {
     id: "waystone",
     fr: "Waystone",

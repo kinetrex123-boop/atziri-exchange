@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <!-- Atziri Exchange: Mobalytics icon (d20 seen from the front, M in the middle) -->
+  <g stroke="#fff" stroke-width="4.5" stroke-linejoin="round" stroke-linecap="round">
+    <polygon points="50,3 91,26 91,74 50,97 9,74 9,26" fill="#2d2d45"/>
+    <polygon points="9,26 50,22 91,26 50,3" fill="#48497a"/>
+    <polygon points="9,26 20,68 9,74" fill="#36325a"/>
+    <polygon points="91,26 80,68 91,74" fill="#36325a"/>
+    <polygon points="9,26 50,22 20,68" fill="#42416c"/>
+    <polygon points="91,26 50,22 80,68" fill="#42416c"/>
+    <polygon points="20,68 80,68 50,97" fill="#36325a"/>
+    <polygon points="50,22 80,68 20,68" fill="#48497a"/>
+    <path d="M50,3 L50,22 M20,68 L9,74 M80,68 L91,74" fill="none"/>
+  </g>
+  <path d="M38,63 L38,50 L50,58.5 L62,50 L62,63" fill="none" stroke="#fff" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>
