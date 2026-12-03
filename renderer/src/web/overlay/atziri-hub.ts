@@ -221,6 +221,8 @@ function loadFarmView(): FarmView {
   }
 }
 export const farmView = shallowRef<FarmView>(loadFarmView());
+/** Farm > Stats asks the Journal to show one of its lines (best loot clicked) */
+export const focusFarmMap = shallowRef<{ id: number; n: number } | null>(null);
 watch(farmView, (v) => {
   try {
     localStorage.setItem(FARM_VIEW_KEY, v);

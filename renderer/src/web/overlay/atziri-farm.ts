@@ -18,6 +18,9 @@ export interface FarmMap {
   divinesManual?: boolean;
   timeMs: number; // time spent inside the map
   enteredAt: number | null; // inside the map since (auto timer)
+  /** first entry into the map and last time it was left (Farm > Stats, real div/h) */
+  firstAt?: number;
+  lastAt?: number;
 }
 
 export interface FarmSession {
@@ -380,6 +383,7 @@ export function nextRun() {
     if (m.enteredAt) {
       m.timeMs += now - m.enteredAt;
       m.enteredAt = null;
+      m.lastAt = now;
     }
     const i = sess.maps.indexOf(m);
     let next = sess.maps[i + 1];
@@ -388,7 +392,10 @@ export function nextRun() {
       sess.maps.push(next);
     }
     sess.currentMapId = next.id;
-    if (running) next.enteredAt = now;
+    if (running) {
+      next.enteredAt = now;
+      next.firstAt ??= now;
+    }
   });
 }
 
@@ -427,10 +434,13 @@ export function toggleTimer() {
         if (m.enteredAt) {
           m.timeMs += now - m.enteredAt;
           m.enteredAt = null;
+          m.lastAt = now;
         }
       }
     } else {
-      waitingMap(sess)!.enteredAt = now;
+      const m = waitingMap(sess)!;
+      m.enteredAt = now;
+      m.firstAt ??= now;
     }
   });
 }
@@ -465,6 +475,7 @@ export function handleFarmLogEvent(e: ClientLogEvent) {
       update((s) => {
         const m = waitingMap(cur(s))!;
         if (!m.enteredAt) m.enteredAt = now;
+        m.firstAt ??= now;
         if (!m.name) {
           m.name = prettyZone(e.zone);
           m.nameAuto = true;
@@ -478,6 +489,7 @@ export function handleFarmLogEvent(e: ClientLogEvent) {
           if (m.enteredAt) {
             m.timeMs += now - m.enteredAt;
             m.enteredAt = null;
+            m.lastAt = now;
           }
         }
       });

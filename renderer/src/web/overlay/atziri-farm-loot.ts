@@ -44,11 +44,54 @@ export function pricedLoot(
   low = false,
   fr = true,
   note = "",
+  type?: LootType,
 ): string {
   const base = lootName(name);
-  if (value == null) return `${base}${SEP}? div${note ? ` · ${note}` : ""}`;
+  const tag = type ? ` [${type}]` : "";
+  if (value == null) return `${base}${SEP}? div${note ? ` · ${note}` : ""}${tag}`;
   const src = source ? ` · ${source}${low ? (fr ? " (faible)" : " (low)") : ""}` : "";
-  return `${base}${SEP}${fmtDiv(value)} div${src}${note ? ` · ${note}` : ""}`;
+  return `${base}${SEP}${fmtDiv(value)} div${src}${note ? ` · ${note}` : ""}${tag}`;
+}
+
+// ---- kind of loot (Farm > Stats, gains by kind) ----
+export type LootType = "monnaie" | "unique" | "rare" | "fragment" | "autre";
+export const LOOT_TYPES: Array<{ id: LootType | "nondetaille"; fr: string; en: string; color: string }> = [
+  { id: "monnaie", fr: "Monnaies", en: "Currency", color: "#e7b86a" },
+  { id: "unique", fr: "Uniques", en: "Uniques", color: "#c96f2d" },
+  { id: "rare", fr: "Rares", en: "Rares", color: "#d9c34a" },
+  { id: "fragment", fr: "Fragments, runes, présages", en: "Fragments, runes, omens", color: "#6aa7e7" },
+  { id: "autre", fr: "Autres", en: "Other", color: "#8a8f98" },
+  { id: "nondetaille", fr: "Non détaillé", en: "Not detailed", color: "#4a4f58" },
+];
+const TYPE_TAG = /\[(monnaie|unique|rare|fragment|autre)\]\s*$/;
+
+/** kind written at the end of a priced loot line; untagged lines: "autre" */
+export function lootType(line: string): LootType {
+  const m = line.match(TYPE_TAG);
+  return m ? (m[1] as LootType) : "autre";
+}
+
+/**
+ * Kind of a copied item, from what the parser knows (language independent:
+ * the English reference name, the rarity and the item class).
+ */
+export function classifyLoot(item: {
+  rarity?: string;
+  category?: string;
+  refName?: string;
+  stackable?: boolean;
+}): LootType {
+  if (item.rarity === "Unique") return "unique";
+  if (item.rarity === "Rare") return "rare";
+  const ref = item.refName ?? "";
+  if (
+    item.category === "MapFragment" ||
+    /\b(omen|rune|soul core|essence|catalyst|splinter|fragment|talisman|idol|breachstone|simulacrum)\b/i.test(ref)
+  ) {
+    return "fragment";
+  }
+  if (item.category === "Currency" || item.stackable) return "monnaie";
+  return "autre";
 }
 
 /** minimum listings for a trade price of an unidentified unique to be used */

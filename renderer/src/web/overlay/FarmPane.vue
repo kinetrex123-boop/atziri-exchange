@@ -197,7 +197,8 @@
             v-for="(m, i) in sess.maps"
             :key="m.id"
             class="fm-row"
-            :class="{ 'fm-cur': m.id === waitingId }"
+            :class="{ 'fm-cur': m.id === waitingId, 'fm-focus': m.id === focusedId }"
+            :data-map-id="m.id"
           >
             <span class="fm-muted">{{ i + 1 }}</span>
             <span class="fm-name">
@@ -329,8 +330,8 @@
 
 <script setup lang="ts">
 import { askConfirm } from "./atziri-confirm";
-import { computed, shallowRef, watch, onMounted, onUnmounted } from "vue";
-import { hubTab, hubVisible, farmView } from "./atziri-hub";
+import { computed, shallowRef, watch, onMounted, onUnmounted, nextTick } from "vue";
+import { hubTab, hubVisible, farmView, focusFarmMap } from "./atziri-hub";
 import FarmViewSwitch from "./FarmViewSwitch.vue";
 import { tr, isFrench } from "@/web/atziri-lang";
 import { AppConfig } from "@/web/Config";
@@ -381,6 +382,18 @@ watch(farmShown, (shown) => {
 onUnmounted(() => clearInterval(timer));
 
 const t = computed(() => totals(sess.value, now.value));
+
+// Farm > Stats: a best loot clicked opens its line here, highlighted a moment
+const focusedId = shallowRef<number | null>(null);
+watch(focusFarmMap, async (f) => {
+  if (!f) return;
+  focusedId.value = f.id;
+  await nextTick();
+  document.querySelector(`.fm-row[data-map-id="${f.id}"]`)?.scrollIntoView({ block: "center", behavior: "smooth" });
+  setTimeout(() => {
+    if (focusedId.value === f.id) focusedId.value = null;
+  }, 2500);
+});
 const waitingId = computed(() => waitingMapId(sess.value));
 const running = computed(() => timerRunning(sess.value));
 const openLoots = shallowRef<number | null>(null);
@@ -435,7 +448,11 @@ function clock(ms: number) {
     : `${m}:${String(sec).padStart(2, "0")}`;
 }
 function lootPreview(loots: string[]) {
-  return loots.slice(0, 3).join(", ");
+  // the kind tag ("[monnaie]", for Farm > Stats) is kept in the text, not shown here
+  return loots
+    .slice(0, 3)
+    .map((l) => l.replace(/\s*\[(monnaie|unique|rare|fragment|autre)\]\s*$/, ""))
+    .join(", ");
 }
 
 /** "3,5" or "3.5" -> 3.5 ; empty or not a number -> null */
@@ -886,5 +903,9 @@ async function confirmDelete() {
 }
 .fm-reauto:hover {
   color: var(--accent);
+}
+.fm-row.fm-focus {
+  outline: 1px solid var(--accent);
+  background: rgb(216 162 79 / 0.14);
 }
 </style>

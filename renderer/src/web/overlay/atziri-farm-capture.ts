@@ -41,7 +41,7 @@ export function initFarmCapture() {
     const token = (Date.now() % 1e8).toString(36) + Math.random().toString(36).slice(2, 5);
     const mapId = addLoot(pendingLoot(label, token));
     priceLoot(e.clipboard).then((p) =>
-      setLootPrice(mapId, token, pricedLoot(label, p.value, p.source, p.low, isFrench(), p.note)),
+      setLootPrice(mapId, token, pricedLoot(label, p.value, p.source, p.low, isFrench(), p.note, p.type)),
     );
   });
   Host.onEvent("MAIN->CLIENT::widget-action", (e) => {

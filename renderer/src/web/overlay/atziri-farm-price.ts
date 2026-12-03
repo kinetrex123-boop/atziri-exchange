@@ -8,7 +8,7 @@
 import { parseClipboard, ItemRarity, type ParsedItem } from "@/parser";
 import { ITEMS_ITERATOR, type BaseType } from "@/assets/data";
 import { isFrench } from "@/web/atziri-lang";
-import { pickUnidPrice } from "./atziri-farm-loot";
+import { pickUnidPrice, classifyLoot, type LootType, type PriceSource } from "./atziri-farm-loot";
 import { AppConfig } from "@/web/Config";
 import { usePoeninja } from "@/web/background/Prices";
 import { useLeagues } from "@/web/background/Leagues";
@@ -21,13 +21,22 @@ import {
 } from "@/web/price-check/trade/pathofexile-trade";
 import { summarizeListings } from "@/web/price-check/atziri-price-summary";
 import { rates, requestFreshRates } from "./atziri-money";
-import type { PriceSource } from "./atziri-farm-loot";
 
 export interface LootPrice {
   value: number | null; // divines, null: not found
   source?: PriceSource;
   low?: boolean; // low confidence (few listings / sellers)
   note?: string; // unidentified unique: which uniques it can be
+  type?: LootType; // kind of item (Farm > Stats, gains by kind)
+}
+
+function typeOf(item: ParsedItem): LootType {
+  return classifyLoot({
+    rarity: item.rarity,
+    category: item.category,
+    refName: item.info.refName,
+    stackable: (item.stackSize?.max ?? 0) > 1,
+  });
 }
 
 /** uniques that an unidentified unique of this base can be (as Ctrl + D does) */
@@ -108,13 +117,13 @@ export async function priceLoot(clipboard: string): Promise<LootPrice> {
         cands.length > 1 || cands[0]?.price == null
           ? await tradeSearch(item).catch(() => null)
           : null;
-      return pickUnidPrice(cands, trade, isFrench());
+      return { ...pickUnidPrice(cands, trade, isFrench()), type: "unique" };
     }
     const fromNinja = ninjaPrice(item);
-    if (fromNinja != null) return { value: fromNinja, source: "ninja" };
+    if (fromNinja != null) return { value: fromNinja, source: "ninja", type: typeOf(item) };
     // normal / unidentified items have no meaningful trade price
     if (item.isUnidentified || item.rarity === ItemRarity.Normal) return { value: null };
-    return await tradePrice(item);
+    return { ...(await tradePrice(item)), type: typeOf(item) };
   } catch {
     return { value: null };
   }
