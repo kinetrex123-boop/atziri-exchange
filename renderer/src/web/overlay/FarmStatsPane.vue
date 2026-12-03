@@ -24,33 +24,37 @@
         <b class="fm-mono">{{ real.perHour != null ? signed(real.perHour) : "—" }}</b>
       </div>
 
-      <!-- top 3 sessions -->
-      <div class="fst-card fst-podium">
-        <span class="fm-cap">{{ tr("Top 3 des sessions les plus rentables", "Top 3 most profitable sessions") }}</span>
-        <p v-if="!podium.length" class="fm-muted">
-          {{ tr("Aucune session avec au moins 30 min de map pour l'instant.", "No session with at least 30 min of maps yet.") }}
-        </p>
-        <div v-else class="fst-podium-row">
-          <button
-            v-for="(p, i) in podium"
-            :key="p.id"
-            type="button"
-            class="fst-medal"
-            :class="{ cur: p.id === sess.id }"
-            :style="{ '--medal': MEDALS[i] }"
-            @click="selectSession(p.id)"
-          >
-            <span class="fst-rank"><i class="fas fa-medal"></i> {{ i + 1 }}</span>
-            <b class="fst-medal-name">{{ p.title }}</b>
-            <span class="fm-mono" :class="p.score < 0 ? 'fm-bad' : 'fm-ok'">{{ signed(p.score) }} div/h{{ p.realPerHour == null ? tr(" (en map)", " (in maps)") : "" }}</span>
-            <span class="fm-muted">{{ tr("Profit", "Profit") }} {{ signed(p.profit) }} · {{ p.maps }} maps</span>
-          </button>
+      <!-- overview, fixed size: podium on the left, 4 cards on the right
+           (nothing below moves when another session is picked) -->
+      <div class="fst-card fst-overview">
+        <div class="fst-podium">
+          <span class="fm-cap">{{ tr("Top 3 des sessions les plus rentables", "Top 3 most profitable sessions") }}</span>
+          <div class="fst-podium-col">
+            <template v-for="(p, i) in podiumSlots" :key="i">
+              <button
+                v-if="p"
+                type="button"
+                class="fst-medal"
+                :class="{ cur: p.id === sess.id }"
+                :style="{ '--medal': MEDALS[i] }"
+                :title="p.realPerHour == null ? tr('div/h en map (pas d\'horaires)', 'div/h in maps (no times)') : tr('div/h réel', 'real div/h')"
+                @click="selectSession(p.id)"
+              >
+                <span class="fst-rank"><i class="fas fa-medal"></i>{{ i + 1 }}</span>
+                <b class="fst-medal-name">{{ p.title }}</b>
+                <span class="fm-mono fst-medal-v">{{ signed(p.score) }} div/h</span>
+                <span class="fm-muted fst-medal-s">{{ signed(p.profit) }} div · {{ p.maps }} maps</span>
+              </button>
+              <div v-else class="fst-medal fst-medal-empty" :style="{ '--medal': MEDALS[i] }">
+                <span class="fst-rank"><i class="fas fa-medal"></i>{{ i + 1 }}</span>
+                <span class="fm-muted">—</span>
+              </div>
+            </template>
+          </div>
+          <span class="fm-muted fst-podium-note">{{ tr("sessions d'au moins 30 min de map", "sessions with 30 min of maps or more") }}</span>
         </div>
-      </div>
-
-      <!-- break-even, real time, best loots, gains by kind -->
-      <div class="fst-grid">
-        <div class="fst-card fst-mini">
+        <div class="fst-cards">
+        <div class="fst-mini">
           <span class="fm-cap">{{ tr("Seuil de rentabilité", "Break-even") }}</span>
           <template v-if="be.needed != null">
             <div class="fst-big">
@@ -63,7 +67,7 @@
           </template>
           <p v-else class="fm-muted">—</p>
         </div>
-        <div class="fst-card fst-mini">
+        <div class="fst-mini">
           <span class="fm-cap">{{ tr("Temps réel", "Real time") }}</span>
           <template v-if="real.runs">
             <div class="fst-big">
@@ -79,7 +83,7 @@
           </template>
           <p v-else class="fm-muted">{{ tr("— (runs jouées avant cette version : pas d'horaires)", "— (runs played before this version: no times)") }}</p>
         </div>
-        <div class="fst-card fst-mini">
+        <div class="fst-mini">
           <span class="fm-cap">{{ tr("Meilleurs loots", "Best loots") }}</span>
           <p v-if="!best.length" class="fm-muted">{{ tr("Aucun loot chiffré (Divines auto).", "No priced loot (Auto divines).") }}</p>
           <button v-for="(l, i) in best" :key="i" type="button" class="fst-loot" :title="tr('Ouvrir dans le Journal', 'Open in the Journal')" @click="openInJournal(l.mapId)">
@@ -88,7 +92,7 @@
             <span class="fm-muted fst-loot-m">#{{ l.line }}{{ l.mapName ? ` · ${l.mapName}` : "" }}{{ l.source ? ` · ${l.source}` : "" }}</span>
           </button>
         </div>
-        <div class="fst-card fst-mini">
+        <div class="fst-mini">
           <span class="fm-cap">{{ tr("Répartition des gains", "Gains by kind") }}</span>
           <p v-if="!parts.length" class="fm-muted">—</p>
           <template v-else>
@@ -102,8 +106,11 @@
             </div>
           </template>
         </div>
+        </div>
       </div>
 
+      <!-- curve and table scroll, the top stays in place -->
+      <div class="fst-scroll">
       <!-- profit curve -->
       <div class="fst-card">
         <div class="fst-title">
@@ -178,6 +185,7 @@
             </tbody>
           </table>
         </div>
+      </div>
       </div>
     </div>
   </div>
@@ -275,6 +283,8 @@ const best = computed(() => topLoots(sess.value, 5));
 // podium: unsorted rows, the ranking is its own
 const podium = computed(() => topSessions(sessionRows(farm.value.sessions, now.value, pauseMin.value || 10)));
 const MEDALS = ["#e7b86a", "#c0c6cf", "#c4824a"];
+/** always 3 places, empty ones shown as "—" */
+const podiumSlots = computed(() => [0, 1, 2].map((i) => podium.value[i] ?? null));
 const parts = computed(() => gainsByType(sess.value));
 function typeOf(id: GainPart["id"]) {
   return LOOT_TYPES.find((t) => t.id === id)!;
@@ -431,18 +441,6 @@ function clock(ms: number) {
   box-shadow: inset 3px 0 var(--accent);
 }
 
-.fst-grid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 10px;
-  flex-shrink: 0;
-}
-.fst-mini {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  min-width: 0;
-}
 .fst-big {
   font-size: 1.05rem;
 }
@@ -508,39 +506,129 @@ function clock(ms: number) {
   height: 10px;
   border-radius: 2px;
 }
-.fst-podium {
+/* overview panel: fixed height, podium on the left, 2 × 2 cards on the right */
+.fm.fst > .fm-wrap {
+  overflow: hidden;
+}
+.fst-overview {
+  display: grid;
+  grid-template-columns: minmax(15rem, 0.9fr) minmax(0, 2.1fr);
+  gap: 12px;
+  height: 17.5rem;
   flex-shrink: 0;
 }
-.fst-podium-row {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
-  margin-top: 6px;
-}
-.ar-hub .fst-medal {
+.fst-podium {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
-  gap: 2px;
-  padding: 8px 10px;
+  gap: 6px;
+  min-height: 0;
+  padding-right: 12px;
+  border-right: 1px solid var(--line);
+}
+.fst-podium-col {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.ar-hub .fst-medal {
+  display: grid;
+  grid-template-columns: 2.4rem minmax(0, 1fr) auto;
+  grid-template-rows: auto auto;
+  align-items: center;
+  column-gap: 8px;
+  padding: 4px 10px;
   border: 1px solid var(--line);
   border-left: 3px solid var(--medal);
   border-radius: 8px;
   text-align: left;
+  min-height: 0;
 }
 .ar-hub .fst-medal:hover,
 .ar-hub .fst-medal.cur {
   background: rgb(var(--c-gray-700) / 0.25);
 }
+.fst-medal-empty {
+  opacity: 0.5;
+}
 .fst-rank {
+  grid-row: 1 / 3;
   color: var(--medal);
   font-weight: 700;
-  font-size: 0.8rem;
+  font-size: 0.85rem;
+  display: flex;
+  align-items: center;
+  gap: 4px;
 }
 .fst-medal-name {
-  max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.fst-medal-v {
+  font-size: 0.85rem;
+  color: var(--fg);
+}
+.fst-medal-s {
+  grid-column: 2 / 4;
+  font-size: 0.72rem;
+}
+.fst-podium-note {
+  font-size: 0.68rem;
+}
+.fst-cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  min-height: 0;
+}
+.fst-mini {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: rgb(var(--c-gray-900) / 0.4);
+}
+.fst-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-right: 4px;
+}
+.fst-scroll > * {
+  flex-shrink: 0;
+}
+/* stronger than ".fm > .fm-wrap > *" of the Journal: this part may shrink */
+.fm.fst > .fm-wrap > .fst-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+/* narrow window: podium on top (3 across), cards below */
+@media (max-width: 1100px) {
+  .fst-overview {
+    grid-template-columns: 1fr;
+    height: auto;
+  }
+  .fst-podium {
+    padding-right: 0;
+    border-right: 0;
+  }
+  .fst-podium-col {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-rows: auto;
+  }
+  .fst-cards {
+    grid-template-rows: repeat(2, 7.5rem);
+  }
 }
 </style>
