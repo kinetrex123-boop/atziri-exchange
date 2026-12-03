@@ -26,7 +26,7 @@ Version personnelle d'[Exiled Exchange 2](https://github.com/Kvan7/Exiled-Exchan
 - **Trade** : menu Favoris (`TradeFavorites.vue`, localStorage `atziri-trade-favs`) à la place de « Ouvrir dans mon navigateur ». Tous les onglets web ont un bouton « Copier l'URL ».
 - Raccourci de l'overlay : Shift + Espace ne « clique » plus le bouton qui avait gardé le focus (avant : il mettait en pause le chrono du Farm s'il était le dernier bouton cliqué) ; `atziri-key-guard.ts`, testé.
 - Onglets déplaçables par glisser-déposer (ordre dans le localStorage `atziri-tab-order`). Les questions de confirmation s'affichent dans l'overlay (`ConfirmBox.vue`) : une fenêtre Windows fermerait l'overlay.
-- **Détacher** : la page Shift+Espace s'ouvre dans sa propre fenêtre (2e écran), position et taille mémorisées ; Shift + Espace en jeu la rattache à l'overlay.
+- **Détacher** : la page Shift+Espace s'ouvre dans sa propre fenêtre (2e écran), position et taille mémorisées ; Shift + Espace en jeu la rattache à l'overlay Le bouton Paramètres y est aussi : les réglages s'ouvrent dans cette fenêtre (`HubWindow.vue`, petit gestionnaire de widgets), enregistrés et appliqués à l'overlay à la fermeture.
 - Convertisseur Divine / Chaos / Exalté en haut à droite.
 - Bloqueur de pub et de traqueurs (Ghostery) dans les onglets web uniquement.
 - Bouton Paramètres intégré au cadre. La petite fenêtre flottante, XP, Map rolling, Dump sorting, Cheat sheets et la recherche d'objets ont été retirés.

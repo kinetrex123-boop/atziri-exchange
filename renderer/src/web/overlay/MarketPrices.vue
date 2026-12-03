@@ -3,8 +3,8 @@
   <div class="ar-hub" @click.stop>
     <header class="ar-top">
       <div class="ar-settings-btn ar-top-actions">
+        <!-- also in the detached window: the settings open there -->
         <button
-          v-if="!isHubWindow"
           type="button"
           :title="tr('Paramètres', 'Settings')"
           @click="openSettings"
