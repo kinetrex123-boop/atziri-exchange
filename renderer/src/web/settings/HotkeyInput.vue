@@ -2,6 +2,10 @@
   <input
     @keyup="handleKeyup"
     @keydown.prevent
+    @mousedown="handleMousedown"
+    @mouseup="preventMouseKey"
+    @auxclick="preventMouseKey"
+    title="Touche, ou clic molette / bouton latéral de la souris sur ce champ"
     :placeholder="modelValue || t('settings.no_key')"
     :class="{ 'placeholder-red-400': !modelValue }"
     class="rounded bg-gray-900 px-1 text-center font-poe"
@@ -11,7 +15,7 @@
 <script lang="ts">
 import { defineComponent, PropType } from "vue";
 import { useI18n } from "vue-i18n";
-import { KeyToCode, hotkeyToString } from "@ipc/KeyToCode";
+import { KeyToCode, hotkeyToString, domButtonToMouseKey } from "@ipc/KeyToCode";
 
 export default defineComponent({
   emits: ["update:modelValue"],
@@ -34,6 +38,22 @@ export default defineComponent({
 
     return {
       t,
+      // Atziri Exchange: middle / side mouse buttons, clicked on the field
+      handleMousedown(e: MouseEvent) {
+        const key = domButtonToMouseKey(e.button);
+        if (!key) return;
+        e.preventDefault();
+        e.stopPropagation();
+        const code = hotkeyToString([key], e.ctrlKey, e.shiftKey, e.altKey);
+        if (props.noModKeys && code.includes("+")) return;
+        ctx.emit("update:modelValue", code);
+      },
+      preventMouseKey(e: MouseEvent) {
+        if (domButtonToMouseKey(e.button)) {
+          e.preventDefault();
+          e.stopPropagation();
+        }
+      },
       handleKeyup(e: KeyboardEvent) {
         e.preventDefault();
         e.stopPropagation();

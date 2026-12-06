@@ -258,3 +258,33 @@ export function isModKey (key: string) {
     key === 'Alt'
   )
 }
+
+// Atziri Exchange: extra mouse buttons as hotkeys. Electron's globalShortcut
+// only knows keyboard keys, so these are caught with uiohook in the main
+// process (see Shortcuts.ts). Mouse3 = middle button (wheel click),
+// Mouse4 / Mouse5 = side buttons (back / forward).
+export const MOUSE_KEYS = ['Mouse3', 'Mouse4', 'Mouse5'] as const
+
+export function isMouseKey (key: string) {
+  return (MOUSE_KEYS as readonly string[]).includes(key)
+}
+
+export function isMouseHotkey (shortcut: string) {
+  return shortcut.split(' + ').some(isMouseKey)
+}
+
+// DOM MouseEvent.button: 1 middle, 3 back, 4 forward
+export function domButtonToMouseKey (button: number): string | undefined {
+  if (button === 1) return 'Mouse3'
+  if (button === 3) return 'Mouse4'
+  if (button === 4) return 'Mouse5'
+  return undefined
+}
+
+// uiohook (libuiohook) button: 3 middle, 4 X1 (back), 5 X2 (forward)
+export function uiohookButtonToMouseKey (button: unknown): string | undefined {
+  if (button === 3) return 'Mouse3'
+  if (button === 4) return 'Mouse4'
+  if (button === 5) return 'Mouse5'
+  return undefined
+}

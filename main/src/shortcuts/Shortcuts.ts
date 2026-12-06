@@ -2,8 +2,12 @@ import { screen, globalShortcut } from "electron";
 import { uIOhook, UiohookKey, UiohookWheelEvent } from "uiohook-napi";
 import {
   isModKey,
+  isMouseHotkey,
+  isMouseKey,
+  hotkeyToString,
   KeyToElectron,
   mergeTwoHotkeys,
+  uiohookButtonToMouseKey,
 } from "../../../ipc/KeyToCode";
 import { typeInChat, stashSearch } from "./text-box";
 import { WidgetAreaTracker } from "../windowing/WidgetAreaTracker";
@@ -26,6 +30,9 @@ const UiohookToName = Object.fromEntries(
 
 export class Shortcuts {
   private actions: ShortcutAction[] = [];
+  // Atziri Exchange: true while the hotkeys are active (game focused);
+  // mouse-button hotkeys are checked by uiohook only then
+  private registered = false;
   private stashScroll = false;
   private logKeys = false;
   private areaTracker: WidgetAreaTracker;
@@ -98,6 +105,25 @@ export class Shortcuts {
     // Atziri Exchange: "Suivi craft" tab, Shift + left click in the game
     // counts one use of the armed currency
     uIOhook.on("mousedown", (e) => {
+      // Atziri Exchange: middle / side mouse buttons used as hotkeys
+      const mouseKey = uiohookButtonToMouseKey(e.button);
+      if (mouseKey) {
+        const pressed = hotkeyToString([mouseKey], e.ctrlKey, e.shiftKey, e.altKey);
+        if (this.logKeys) {
+          this.logger.write(`debug [Shortcuts] Mousedown ${pressed}`);
+        }
+        if (this.registered) {
+          const entry = this.actions.find(
+            (a) =>
+              a.action.type !== "test-only" &&
+              normalizeHotkey(a.shortcut) === pressed,
+          );
+          if (entry) {
+            this.runAction(entry);
+            return;
+          }
+        }
+      }
       // Rune Rewards: a click in the game removes the prices
       if (this.runePricesShown) {
         this.runePricesShown = false;
@@ -200,131 +226,15 @@ export class Shortcuts {
   }
 
   private register() {
+    this.registered = true;
     for (const entry of this.actions) {
+      // Atziri Exchange: mouse buttons are not keyboard shortcuts, the
+      // uiohook "mousedown" listener runs them
+      if (isMouseHotkey(entry.shortcut)) continue;
+
       const isOk = globalShortcut.register(
         shortcutToElectron(entry.shortcut),
-        () => {
-          if (this.logKeys) {
-            this.logger.write(
-              `debug [Shortcuts] Action type: ${entry.action.type}`,
-            );
-          }
-
-          if (entry.keepModKeys) {
-            const nonModKey = entry.shortcut
-              .split(" + ")
-              .filter((key) => !isModKey(key))[0];
-            uIOhook.keyToggle(UiohookKey[nonModKey as UiohookKeyT], "up");
-          } else {
-            entry.shortcut
-              .split(" + ")
-              .reverse()
-              .forEach((key) => {
-                uIOhook.keyToggle(UiohookKey[key as UiohookKeyT], "up");
-              });
-          }
-
-          if (entry.action.type === "toggle-overlay") {
-            this.areaTracker.removeListeners();
-            this.overlay.toggleActiveState();
-          } else if (entry.action.type === "paste-in-chat") {
-            typeInChat(entry.action.text, entry.action.send, this.clipboard);
-          } else if (entry.action.type === "trigger-event") {
-            this.server.sendEventTo("broadcast", {
-              name: "MAIN->CLIENT::widget-action",
-              payload: { target: entry.action.target },
-            });
-          } else if (entry.action.type === "stash-search") {
-            stashSearch(entry.action.text, this.clipboard, this.overlay);
-          } else if (entry.action.type === "copy-item") {
-            const { action } = entry;
-
-            const pressPosition = screen.getCursorScreenPoint();
-
-            this.clipboard
-              .readItemText()
-              .then((clipboard) => {
-                this.areaTracker.removeListeners();
-                // Atziri Exchange: Shift + Space page detached, PoEDB opens
-                // in that window; opening the overlay would attach it again
-                if (action.target === "open-poedb" && revealDetachedHub()) {
-                  this.server.sendEventTo("hub", {
-                    name: "MAIN->CLIENT::item-text",
-                    payload: {
-                      target: action.target,
-                      clipboard,
-                      position: pressPosition,
-                      focusOverlay: false,
-                    },
-                  });
-                  return;
-                }
-                this.server.sendEventTo("last-active", {
-                  name: "MAIN->CLIENT::item-text",
-                  payload: {
-                    target: action.target,
-                    clipboard,
-                    position: pressPosition,
-                    focusOverlay: Boolean(action.focusOverlay),
-                  },
-                });
-                // Atziri Exchange: PoEDB opens inside the Shift + Space page,
-                // so the overlay always takes focus for it
-                if (
-                  action.focusOverlay &&
-                  (this.overlay.wasUsedRecently ||
-                    action.target === "open-poedb" ||
-                    action.target === "atziri-pob-compare")
-                ) {
-                  this.overlay.assertOverlayActive();
-                }
-              })
-              .catch(() => {});
-
-            pressKeysToCopyItemText(
-              entry.keepModKeys
-                ? entry.shortcut.split(" + ").filter((key) => isModKey(key))
-                : undefined,
-              this.gameConfig.showModsKey,
-            );
-          } else if (
-            entry.action.type === "ocr-text" &&
-            (entry.action.target === "atziri-rune-rewards" ||
-              entry.action.target === "atziri-well-reveal")
-          ) {
-            // Atziri Exchange: read the screen (rune rewards, Well of Souls
-            // choices), the overlay adds prices / tiers next to the lines
-            if (process.platform !== "win32") return;
-            this.scanRuneRewards(entry.action.target);
-          } else if (
-            entry.action.type === "ocr-text" &&
-            entry.action.target === "heist-gems"
-          ) {
-            if (process.platform !== "win32") return;
-
-            const { action } = entry;
-            const pressTime = Date.now();
-            const imageData = this.poeWindow.screenshot();
-            this.ocrWorker
-              .findHeistGems({
-                width: this.poeWindow.bounds.width,
-                height: this.poeWindow.bounds.height,
-                data: imageData,
-              })
-              .then((result) => {
-                this.server.sendEventTo("last-active", {
-                  name: "MAIN->CLIENT::ocr-text",
-                  payload: {
-                    target: action.target,
-                    pressTime,
-                    ocrTime: result.elapsed,
-                    paragraphs: result.recognized.map((p) => p.text),
-                  },
-                });
-              })
-              .catch(() => {});
-          }
-        },
+        () => this.runAction(entry),
       );
 
       if (!isOk) {
@@ -339,7 +249,134 @@ export class Shortcuts {
     }
   }
 
+  private runAction(entry: ShortcutAction) {
+      if (this.logKeys) {
+        this.logger.write(
+          `debug [Shortcuts] Action type: ${entry.action.type}`,
+        );
+      }
+
+      if (entry.keepModKeys) {
+        const nonModKey = entry.shortcut
+          .split(" + ")
+          .filter((key) => !isModKey(key))[0];
+        if (!isMouseKey(nonModKey)) {
+          uIOhook.keyToggle(UiohookKey[nonModKey as UiohookKeyT], "up");
+        }
+      } else {
+        entry.shortcut
+          .split(" + ")
+          .reverse()
+          .filter((key) => !isMouseKey(key))
+          .forEach((key) => {
+            uIOhook.keyToggle(UiohookKey[key as UiohookKeyT], "up");
+          });
+      }
+
+      if (entry.action.type === "toggle-overlay") {
+        this.areaTracker.removeListeners();
+        this.overlay.toggleActiveState();
+      } else if (entry.action.type === "paste-in-chat") {
+        typeInChat(entry.action.text, entry.action.send, this.clipboard);
+      } else if (entry.action.type === "trigger-event") {
+        this.server.sendEventTo("broadcast", {
+          name: "MAIN->CLIENT::widget-action",
+          payload: { target: entry.action.target },
+        });
+      } else if (entry.action.type === "stash-search") {
+        stashSearch(entry.action.text, this.clipboard, this.overlay);
+      } else if (entry.action.type === "copy-item") {
+        const { action } = entry;
+
+        const pressPosition = screen.getCursorScreenPoint();
+
+        this.clipboard
+          .readItemText()
+          .then((clipboard) => {
+            this.areaTracker.removeListeners();
+            // Atziri Exchange: Shift + Space page detached, PoEDB opens
+            // in that window; opening the overlay would attach it again
+            if (action.target === "open-poedb" && revealDetachedHub()) {
+              this.server.sendEventTo("hub", {
+                name: "MAIN->CLIENT::item-text",
+                payload: {
+                  target: action.target,
+                  clipboard,
+                  position: pressPosition,
+                  focusOverlay: false,
+                },
+              });
+              return;
+            }
+            this.server.sendEventTo("last-active", {
+              name: "MAIN->CLIENT::item-text",
+              payload: {
+                target: action.target,
+                clipboard,
+                position: pressPosition,
+                focusOverlay: Boolean(action.focusOverlay),
+              },
+            });
+            // Atziri Exchange: PoEDB opens inside the Shift + Space page,
+            // so the overlay always takes focus for it
+            if (
+              action.focusOverlay &&
+              (this.overlay.wasUsedRecently ||
+                action.target === "open-poedb" ||
+                action.target === "atziri-pob-compare")
+            ) {
+              this.overlay.assertOverlayActive();
+            }
+          })
+          .catch(() => {});
+
+        pressKeysToCopyItemText(
+          entry.keepModKeys
+            ? entry.shortcut.split(" + ").filter((key) => isModKey(key))
+            : undefined,
+          this.gameConfig.showModsKey,
+        );
+      } else if (
+        entry.action.type === "ocr-text" &&
+        (entry.action.target === "atziri-rune-rewards" ||
+          entry.action.target === "atziri-well-reveal")
+      ) {
+        // Atziri Exchange: read the screen (rune rewards, Well of Souls
+        // choices), the overlay adds prices / tiers next to the lines
+        if (process.platform !== "win32") return;
+        this.scanRuneRewards(entry.action.target);
+      } else if (
+        entry.action.type === "ocr-text" &&
+        entry.action.target === "heist-gems"
+      ) {
+        if (process.platform !== "win32") return;
+
+        const { action } = entry;
+        const pressTime = Date.now();
+        const imageData = this.poeWindow.screenshot();
+        this.ocrWorker
+          .findHeistGems({
+            width: this.poeWindow.bounds.width,
+            height: this.poeWindow.bounds.height,
+            data: imageData,
+          })
+          .then((result) => {
+            this.server.sendEventTo("last-active", {
+              name: "MAIN->CLIENT::ocr-text",
+              payload: {
+                target: action.target,
+                pressTime,
+                ocrTime: result.elapsed,
+                paragraphs: result.recognized.map((p) => p.text),
+              },
+            });
+          })
+          .catch(() => {});
+      }
+  }
+
   private unregister() {
+    this.registered = false;
     globalShortcut.unregisterAll();
   }
 
@@ -472,6 +509,11 @@ function eventToString(e: {
   else if (shiftKey) code = `Shift + ${code}`;
 
   return code;
+}
+
+// "Shift + Ctrl + Mouse4" and "Ctrl + Shift + Mouse4" are the same hotkey
+function normalizeHotkey(shortcut: string) {
+  return hotkeyToString(shortcut.split(" + "));
 }
 
 function shortcutToElectron(shortcut: string) {
