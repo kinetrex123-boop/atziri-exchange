@@ -138,7 +138,10 @@
               :key="mk.id"
               :class="[$style.marker, $style['marker-' + mk.id]]"
               :title="mk.label"
-              ><i :class="mk.icon"></i
+              ><img v-if="mk.img" :src="mk.img" alt="" :class="$style.markerImg" /><i
+                v-else
+                :class="mk.icon"
+              ></i
             ></span>
             <filter-modifier-item-has-empty
               :filter="filter"
@@ -390,7 +393,7 @@ export default defineComponent({
     const markers = computed(() => {
       const f = props.filter;
       const types = f.sources.map((s) => s.modifier.info.type);
-      const out: Array<{ id: string; icon: string; label: string }> = [];
+      const out: Array<{ id: string; icon: string; img?: string; label: string }> = [];
       if (
         f.tag === FilterTag.Fractured ||
         types.includes(ModifierType.Fractured)
@@ -398,6 +401,7 @@ export default defineComponent({
         out.push({
           id: "fractured",
           icon: "fas fa-bolt",
+          img: "/images/mod-fractured.png",
           label: tr(
             "Fracturé : ce mod ne peut plus changer",
             "Fractured: this mod can no longer change",
@@ -411,6 +415,7 @@ export default defineComponent({
         out.push({
           id: "desecrated",
           icon: "fas fa-eye",
+          img: "/images/mod-desecrated.png",
           label: tr("Désacralisé", "Desecrated"),
         });
       }
@@ -629,12 +634,17 @@ export default defineComponent({
   font-size: 0.6rem;
   cursor: help;
 }
-.marker-fractured {
-  background: #8a5a2b;
-  color: #ffe2c2;
-}
+/* fractured / desecrated: the game icons, same 1rem size as the others */
+.marker-fractured,
 .marker-desecrated {
-  @apply bg-purple-800 text-purple-100;
+  background: transparent;
+  overflow: hidden;
+}
+.markerImg {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  transform: scale(1.15);
 }
 .marker-hybrid {
   @apply bg-gray-700 text-gray-200;
