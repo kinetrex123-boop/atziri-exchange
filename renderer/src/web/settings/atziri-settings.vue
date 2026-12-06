@@ -197,7 +197,7 @@
         </div>
       </div>
       <div class="atz-hk-group">
-        <div class="atz-hk-title"><i class="fas fa-skull"></i>{{ tr("Abysse", "Abyss") }}</div>
+        <div class="atz-hk-title"><i class="fas fa-skull"></i>{{ tr("Abysse et Expédition", "Abyss & Expedition") }}</div>
         <div class="atz-hk-note">{{ tr("Onglet Abysse masqué pour l'instant : les raccourcis marchent quand même.", "Abyss tab hidden for now: the hotkeys still work.") }}</div>
         <div class="atz-hk-rows">
           <div class="atz-hk-row">
