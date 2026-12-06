@@ -126,49 +126,96 @@
       t("price_check.remember_currency")
     }}</ui-checkbox>
 
-    <!-- Hotkeys -->
-    <div class="flex flex-col gap-4 mb-6">
-      <div class="flex">
-        <label class="flex-1">{{ t("item.open_on_poedb") }}</label>
-        <hotkey-input v-model="poedbKey" class="w-48" />
+    <!-- Hotkeys, grouped by the tab they are used for -->
+    <div class="atz-hk mb-6">
+      <div class="atz-hk-group">
+        <div class="atz-hk-title"><i class="fas fa-tags"></i>{{ tr("Prix (fenêtre Ctrl + D)", "Price (Ctrl + D window)") }}</div>
+        <div class="atz-hk-rows">
+          <div class="atz-hk-row atz-hk-row--generic">
+            <HotkeysGeneric :hotkeys="[priceCheckItems[0]]" />
+            <span class="atz-hk-desc">{{ tr("Survole un objet : la fenêtre de prix s'ouvre et se ferme quand tu bouges la souris.", "Hover an item: the price window opens and closes when you move the mouse.") }}</span>
+          </div>
+          <div class="atz-hk-row atz-hk-row--generic">
+            <HotkeysGeneric :hotkeys="[priceCheckItems[1]]" />
+            <span class="atz-hk-desc">{{ tr("Même fenêtre, mais elle reste ouverte (pour changer les filtres).", "Same window, but it stays open (to change the filters).") }}</span>
+          </div>
+        </div>
       </div>
-      <div class="flex">
-        <label class="flex-1">{{
-          tr("Ajouter l'objet aux loots (onglet Farm)", "Add the item to the loots (Farm tab)")
-        }}</label>
-        <hotkey-input v-model="farmKey" class="w-48" />
+      <div class="atz-hk-group">
+        <div class="atz-hk-title"><i class="fas fa-book"></i>{{ tr("PoEDB", "PoEDB") }}</div>
+        <div class="atz-hk-rows">
+          <div class="atz-hk-row">
+            <div class="atz-hk-text">
+              <label>{{ tr("Ouvrir l'objet sur PoEDB", "Open the item on PoEDB") }}</label>
+              <span class="atz-hk-desc">{{ tr("Ouvre la fiche de l'objet survolé dans l'onglet PoEDB.", "Opens the page of the hovered item in the PoEDB tab.") }}</span>
+            </div>
+            <hotkey-input v-model="poedbKey" class="w-48" />
+          </div>
+        </div>
       </div>
-      <div class="flex">
-        <label class="flex-1">{{
-          tr("Run suivante (onglet Farm)", "Next run (Farm tab)")
-        }}</label>
-        <hotkey-input v-model="farmNextKey" class="w-48" />
+      <div class="atz-hk-group">
+        <div class="atz-hk-title"><i class="fas fa-map"></i>{{ tr("Farm", "Farm") }}</div>
+        <div class="atz-hk-rows">
+          <div class="atz-hk-row">
+            <div class="atz-hk-text">
+              <label>{{ tr("Ajouter l'objet aux loots", "Add the item to the loots") }}</label>
+              <span class="atz-hk-desc">{{ tr("L'objet survolé va dans les loots de la map en cours (avec son prix si Divines auto est actif).", "The hovered item goes to the loots of the current map (with its price when Auto divines is on).") }}</span>
+            </div>
+            <hotkey-input v-model="farmKey" class="w-48" />
+          </div>
+          <div class="atz-hk-row">
+            <div class="atz-hk-text">
+              <label>{{ tr("Run suivante", "Next run") }}</label>
+              <span class="atz-hk-desc">{{ tr("Termine la map en cours et passe à la ligne suivante du Journal (case Divines vide = 0).", "Ends the current map and moves to the next line of the Journal (empty Divines = 0).") }}</span>
+            </div>
+            <hotkey-input v-model="farmNextKey" class="w-48" />
+          </div>
+        </div>
       </div>
-      <div class="flex">
-        <label class="flex-1">{{
-          tr("Comparer l'objet à mon build PoB", "Compare the item with my PoB build")
-        }}</label>
-        <hotkey-input v-model="pobKey" class="w-48" />
+      <div class="atz-hk-group">
+        <div class="atz-hk-title"><i class="fas fa-hammer"></i>{{ tr("Craft (Suivi craft)", "Craft (Craft tracking)") }}</div>
+        <div class="atz-hk-rows">
+          <div class="atz-hk-row">
+            <div class="atz-hk-text">
+              <label>{{ tr("Mettre en pause le compteur", "Pause the counter") }}</label>
+              <span class="atz-hk-desc">{{ tr("Arrête ou reprend le comptage des Shift + clic sur la currency armée.", "Stops or resumes the counting of Shift + clicks on the armed currency.") }}</span>
+            </div>
+            <hotkey-input v-model="craftPauseKey" class="w-48" />
+          </div>
+        </div>
       </div>
-      <div class="flex">
-        <label class="flex-1">{{
-          tr("Mettre en pause le compteur (onglet Suivi craft)", "Pause the counter (Craft tracking tab)")
-        }}</label>
-        <hotkey-input v-model="craftPauseKey" class="w-48" />
+      <div class="atz-hk-group">
+        <div class="atz-hk-title"><i class="fas fa-chart-bar"></i>{{ tr("Build PoB (Stats)", "PoB build (Stats)") }}</div>
+        <div class="atz-hk-rows">
+          <div class="atz-hk-row">
+            <div class="atz-hk-text">
+              <label>{{ tr("Comparer l'objet à mon build PoB", "Compare the item with my PoB build") }}</label>
+              <span class="atz-hk-desc">{{ tr("Compare l'objet survolé à ton équipement : DPS, vie, résistances (Path of Building).", "Compares the hovered item with your gear: DPS, life, resistances (Path of Building).") }}</span>
+            </div>
+            <hotkey-input v-model="pobKey" class="w-48" />
+          </div>
+        </div>
       </div>
-      <div class="flex">
-        <label class="flex-1">{{
-          tr("Prix des récompenses de runes à l'écran (Rune Rewards)", "Prices of the rune rewards on screen (Rune Rewards)")
-        }}</label>
-        <hotkey-input v-model="runeKey" class="w-48" />
+      <div class="atz-hk-group">
+        <div class="atz-hk-title"><i class="fas fa-skull"></i>{{ tr("Abysse", "Abyss") }}</div>
+        <div class="atz-hk-note">{{ tr("Onglet Abysse masqué pour l'instant : les raccourcis marchent quand même.", "Abyss tab hidden for now: the hotkeys still work.") }}</div>
+        <div class="atz-hk-rows">
+          <div class="atz-hk-row">
+            <div class="atz-hk-text">
+              <label>{{ tr("Prix des récompenses de runes", "Prices of the rune rewards") }}</label>
+              <span class="atz-hk-desc">{{ tr("Lit l'écran des récompenses de runes et affiche le prix de chacune.", "Reads the rune rewards screen and shows the price of each one.") }}</span>
+            </div>
+            <hotkey-input v-model="runeKey" class="w-48" />
+          </div>
+          <div class="atz-hk-row">
+            <div class="atz-hk-text">
+              <label>{{ tr("Tiers des 3 choix du Puits des Âmes", "Tiers of the 3 Well of Souls choices") }}</label>
+              <span class="atz-hk-desc">{{ tr("Lit les 3 choix du Well of Souls et affiche leur tier.", "Reads the 3 Well of Souls choices and shows their tier.") }}</span>
+            </div>
+            <hotkey-input v-model="wellKey" class="w-48" />
+          </div>
+        </div>
       </div>
-      <div class="flex">
-        <label class="flex-1">{{
-          tr("Tiers des 3 choix du Puits des Âmes (Well of Souls)", "Tiers of the 3 Well of Souls choices")
-        }}</label>
-        <hotkey-input v-model="wellKey" class="w-48" />
-      </div>
-      <HotkeysGeneric :hotkeys="priceCheckHotkeys" />
     </div>
 
     <!-- Item tooltip on price hover -->
@@ -1318,6 +1365,10 @@ const craftPauseKey = configModelValue(() => itemCheck.value, "atziriCraftPauseK
 const runeKey = configModelValue(() => itemCheck.value, "atziriRuneKey");
 const wellKey = configModelValue(() => itemCheck.value, "atziriWellKey");
 
+// the two price check hotkeys, shown one by one with their description
+const priceCheckItems = computed(
+  () => (priceCheckHotkeys.value[0] as { items: HotkeySchema[] }).items,
+);
 const priceCheckHotkeys = computed<HotkeySchema[]>(() => [
   {
     translationKey: "price_check.name",
@@ -1949,5 +2000,68 @@ async function doImport() {
   font-family: "IBM Plex Mono", ui-monospace, Consolas, monospace;
   font-size: 12px;
   color: theme("colors.gray.400");
+}
+
+/* Atziri Exchange: hotkeys grouped by tab, with what each one does */
+.atz-hk {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.atz-hk-group {
+  border: 1px solid rgb(var(--c-gray-700));
+  border-radius: 8px;
+  padding: 10px 12px;
+  background: rgb(var(--c-gray-900) / 0.35);
+}
+.atz-hk-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+  color: var(--accent, #e7b86a);
+  font-weight: 600;
+  letter-spacing: 0.03em;
+}
+.atz-hk-title i {
+  width: 18px;
+  text-align: center;
+}
+.atz-hk-note {
+  margin: -4px 0 8px 26px;
+  font-size: 0.75rem;
+  color: rgb(var(--c-gray-500));
+}
+.atz-hk-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-left: 26px;
+}
+.atz-hk-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.atz-hk-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.atz-hk-row--generic {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2px;
+}
+.atz-hk-desc {
+  font-size: 0.78rem;
+  line-height: 1.25;
+  color: rgb(var(--c-gray-500));
+  text-transform: none;
+  font-variant: normal;
+  font-variant-caps: normal;
+  font-family: Inter, "Segoe UI", system-ui, sans-serif;
+  letter-spacing: 0;
 }
 </style>
