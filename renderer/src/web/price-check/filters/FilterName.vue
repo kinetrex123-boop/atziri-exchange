@@ -8,7 +8,13 @@
       }"
       @click="toggleAccuracy"
     >
-      {{ label }}
+      <template v-if="names">
+        <span class="filter-name-big">{{ names.big }}</span>
+        <span v-if="names.small" class="filter-name-small">{{
+          names.small
+        }}</span>
+      </template>
+      <template v-else>{{ label }}</template>
     </button>
     <button
       v-if="filters.corrupted"
@@ -29,6 +35,7 @@ import { useI18n } from "vue-i18n";
 import type { ParsedItem } from "@/parser";
 import type { ItemFilters } from "./interfaces";
 import { CATEGORY_TO_TRADE_ID } from "../trade/pathofexile-trade";
+import { bilingualOn, bilingualNameStyle } from "@/web/atziri-bilingual";
 
 export default defineComponent({
   name: "FilterName",
@@ -68,6 +75,29 @@ export default defineComponent({
       return "??? Report if you see this text";
     });
 
+    // Atziri Exchange (mode FR + EN): item name in English, overlay
+    // language name below (or the other way, as chosen in the settings)
+    const names = computed(() => {
+      if (!bilingualOn.value) return null;
+      const { filters, item } = props;
+      const activeSearch =
+        filters.searchRelaxed && !filters.searchRelaxed.disabled
+          ? filters.searchRelaxed
+          : filters.searchExact;
+      const own = activeSearch.name ?? activeSearch.baseType;
+      if (!own || own !== item.info.name) return null;
+      const en = item.info.refName;
+      if (!en || en === own) return null;
+      switch (bilingualNameStyle.value) {
+        case "en":
+          return { big: en, small: "" };
+        case "fr-en":
+          return { big: own, small: en };
+        default:
+          return { big: en, small: own };
+      }
+    });
+
     const showAsActive = computed(() => {
       const { filters } = props;
       return filters.searchRelaxed?.disabled;
@@ -92,6 +122,7 @@ export default defineComponent({
     return {
       t,
       label,
+      names,
       showAsActive,
       toggleAccuracy,
       corrupted,
@@ -107,5 +138,17 @@ export default defineComponent({
   display: flex;
   justify-content: space-between;
   white-space: nowrap;
+}
+/* Atziri Exchange: name on two lines (mode FR + EN) */
+.filter-name-big {
+  display: block;
+  text-align: left;
+}
+.filter-name-small {
+  display: block;
+  text-align: left;
+  font-size: 0.75rem;
+  line-height: 1rem;
+  opacity: 0.6;
 }
 </style>

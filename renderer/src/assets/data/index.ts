@@ -315,7 +315,106 @@ export async function init(lang: string) {
   DELAYED_STAT_VALIDATION.clear();
 }
 
+// Atziri Exchange (mode FR + EN): parse an item copied in another game
+// language without changing the overlay language. The other language's data
+// is loaded once, kept in memory, and only swapped in while parsing.
+type AtziriLangData = {
+  clientStrings: TranslationDict;
+  itemByTranslated: typeof ITEM_BY_TRANSLATED;
+  itemByRef: typeof ITEM_BY_REF;
+  itemsIterator: typeof ITEMS_ITERATOR;
+  gemNs: typeof GEM_NS_NAMES;
+  uniqueNs: typeof UNIQUE_NS_NAMES;
+  itemNs: typeof ITEM_NS_NAMES;
+  tradeTagToRef: typeof TRADE_TAG_TO_REF;
+  statByMatchStr: typeof STAT_BY_MATCH_STR;
+  statByRef: typeof STAT_BY_REF;
+  statsIterator: typeof STATS_ITERATOR;
+  augByAugment: AugmentDataByAugment;
+  augByTradeId: AugmentDataByTradeId;
+  groupedAugments: AugmentGroup<BaseType>;
+  catalystTypes: CatalystGroup<BaseType[]>;
+  catalystToTag: Record<string, string[]>;
+  tagToCatalyst: Record<string, string>;
+};
+const ATZIRI_LANG_CACHE = new Map<string, AtziriLangData>();
+let atziriParseBusy: Promise<unknown> = Promise.resolve();
+
+function atziriSnapshotLang(): AtziriLangData {
+  return {
+    clientStrings: CLIENT_STRINGS,
+    itemByTranslated: ITEM_BY_TRANSLATED,
+    itemByRef: ITEM_BY_REF,
+    itemsIterator: ITEMS_ITERATOR,
+    gemNs: GEM_NS_NAMES,
+    uniqueNs: UNIQUE_NS_NAMES,
+    itemNs: ITEM_NS_NAMES,
+    tradeTagToRef: TRADE_TAG_TO_REF,
+    statByMatchStr: STAT_BY_MATCH_STR,
+    statByRef: STAT_BY_REF,
+    statsIterator: STATS_ITERATOR,
+    augByAugment: AUGMENT_DATA_BY_AUGMENT,
+    augByTradeId: AUGMENT_DATA_BY_TRADE_ID,
+    groupedAugments: GROUPED_AUGMENTS,
+    catalystTypes: CATALYST_TYPES,
+    catalystToTag: CATALYST_TO_TAG,
+    tagToCatalyst: TAG_TO_CATALYST,
+  };
+}
+
+function atziriApplyLang(d: AtziriLangData) {
+  CLIENT_STRINGS = d.clientStrings;
+  ITEM_BY_TRANSLATED = d.itemByTranslated;
+  ITEM_BY_REF = d.itemByRef;
+  ITEMS_ITERATOR = d.itemsIterator;
+  GEM_NS_NAMES = d.gemNs;
+  UNIQUE_NS_NAMES = d.uniqueNs;
+  ITEM_NS_NAMES = d.itemNs;
+  TRADE_TAG_TO_REF = d.tradeTagToRef;
+  STAT_BY_MATCH_STR = d.statByMatchStr;
+  STAT_BY_REF = d.statByRef;
+  STATS_ITERATOR = d.statsIterator;
+  AUGMENT_DATA_BY_AUGMENT = d.augByAugment;
+  AUGMENT_DATA_BY_TRADE_ID = d.augByTradeId;
+  GROUPED_AUGMENTS = d.groupedAugments;
+  CATALYST_TYPES = d.catalystTypes;
+  CATALYST_TO_TAG = d.catalystToTag;
+  TAG_TO_CATALYST = d.tagToCatalyst;
+}
+
+/**
+ * Runs `fn` (synchronous parse) with the data of `lang`, then puts the
+ * overlay's own language data back, even on error.
+ */
+export async function atziriWithParseLang<T>(
+  lang: string,
+  fn: () => T,
+): Promise<T> {
+  const run = atziriParseBusy.then(async () => {
+    const main = atziriSnapshotLang();
+    try {
+      let other = ATZIRI_LANG_CACHE.get(lang);
+      if (!other) {
+        CLIENT_STRINGS = await loadClientStrings(lang);
+        await loadItems(lang);
+        await loadStats(lang);
+        loadUltraLateItems();
+        other = atziriSnapshotLang();
+        ATZIRI_LANG_CACHE.set(lang, other);
+      } else {
+        atziriApplyLang(other);
+      }
+      return fn();
+    } finally {
+      atziriApplyLang(main);
+    }
+  });
+  atziriParseBusy = run.catch(() => undefined);
+  return run;
+}
+
 export async function loadForLang(lang: string) {
+  ATZIRI_LANG_CACHE.delete(lang);
   CLIENT_STRINGS = await loadClientStrings(lang);
   await loadItems(lang);
   await loadStats(lang);

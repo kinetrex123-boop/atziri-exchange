@@ -63,13 +63,14 @@ export const useLeagues = createGlobalState(() => {
         (league) => league.id === selectedId.value,
       );
       if (!leagueIsAlive && !isPrivateLeague(selectedId.value ?? "")) {
-        if (tradeLeagues.value.length > 2) {
-          const TMP_CHALLENGE = 2;
-          selectedId.value = tradeLeagues.value[TMP_CHALLENGE].id;
-        } else {
-          const STANDARD = 0;
-          selectedId.value = tradeLeagues.value[STANDARD].id;
-        }
+        // Atziri Exchange: the softcore trade league of the season, found by
+        // name (not by its place in the list, which changes, e.g. the
+        // "Early Access" league of PoE2 1.0); Standard if there is none
+        const season = tradeLeagues.value.find((league) =>
+          isSeasonLeague(league.id),
+        );
+        const STANDARD = 0;
+        selectedId.value = (season ?? tradeLeagues.value[STANDARD]).id;
       }
     } catch (e) {
       error.value = (e as Error).message;
@@ -93,4 +94,15 @@ function isPrivateLeague(id: string) {
     return true;
   }
   return /\(PL\d+\)$/.test(id);
+}
+
+// Atziri Exchange: true for the softcore league of the season ("Conquerors of
+// Wraeclast"), false for Standard, Hardcore, HC / SSF / Ruthless variants,
+// the "Early Access" league of PoE2 1.0 and private leagues
+export function isSeasonLeague(id: string) {
+  if (id === "Standard" || id === "Hardcore") return false;
+  if (/^(HC|Hardcore|SSF)\b/i.test(id) || /\b(HC|SSF)\b/.test(id))
+    return false;
+  if (/early access/i.test(id)) return false;
+  return !isPrivateLeague(id);
 }

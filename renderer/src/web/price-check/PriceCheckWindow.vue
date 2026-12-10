@@ -167,7 +167,15 @@ import {
   WidgetManager,
   WidgetSpec,
 } from "../overlay/interfaces";
-import { loadUltraLateItems, loadForLang } from "@/assets/data";
+import {
+  loadUltraLateItems,
+  loadForLang,
+  atziriWithParseLang,
+  ITEM_BY_REF,
+  STAT_BY_REF,
+  type BaseType,
+} from "@/assets/data";
+import { bilingualOn } from "@/web/atziri-bilingual";
 import ReloadTradeData from "./fallback/ReloadTradeData.vue";
 
 type ParseError = {
@@ -316,7 +324,12 @@ export default defineComponent({
         const gameLang = item.value.error.gameLang;
         if (gameLang && SUPPORTED_LANGS.includes(gameLang)) {
           const clipboard = e.clipboard;
-          switchLanguageAndRetry(gameLang, clipboard).catch((e) => {
+          // Atziri Exchange (mode FR + EN): read the item with the game
+          // language data, the overlay keeps its own language
+          const retry = bilingualOn.value
+            ? parseInGameLang(gameLang, clipboard, !e.atziriRecheck)
+            : switchLanguageAndRetry(gameLang, clipboard);
+          retry.catch((e) => {
             console.error("language switch failed", e);
           });
         }
@@ -371,6 +384,39 @@ export default defineComponent({
         item: undefined as unknown as ParsedItem,
       });
       if (item.value.isOk()) queuePricesFetch();
+    }
+
+    // Atziri Exchange (mode FR + EN): parse with the game language data,
+    // then give the item back the overlay language (name below the English
+    // one, mods in the overlay language)
+    async function parseInGameLang(
+      lang: string,
+      clipboard: string,
+      record: boolean,
+    ) {
+      const parsed = await atziriWithParseLang(lang, () =>
+        handleItemPaste({
+          clipboard,
+          item: undefined as unknown as ParsedItem,
+        }),
+      );
+      if (parsed.isOk()) {
+        const it = parsed.value;
+        const localize = (info: BaseType): BaseType => {
+          const own = ITEM_BY_REF(info.namespace, info.refName)?.[0];
+          return own ? { ...info, name: own.name } : info;
+        };
+        it.info = localize(it.info);
+        for (const calc of it.statsByType) {
+          const own = STAT_BY_REF(calc.stat.ref);
+          if (own) calc.stat = own;
+        }
+      }
+      item.value = parsed;
+      if (item.value.isOk()) {
+        queuePricesFetch();
+        if (record) recordPriceCheck(item.value.value, clipboard);
+      }
     }
 
     function handleIdentification(identified: ParsedItem) {

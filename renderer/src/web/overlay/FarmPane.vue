@@ -389,7 +389,13 @@ watch(focusFarmMap, async (f) => {
   if (!f) return;
   focusedId.value = f.id;
   await nextTick();
-  document.querySelector(`.fm-row[data-map-id="${f.id}"]`)?.scrollIntoView({ block: "center", behavior: "smooth" });
+  // scroll the run list only: scrollIntoView also moved the fixed top
+  const row = document.querySelector<HTMLElement>(`.fm-row[data-map-id="${f.id}"]`);
+  const list = row?.closest<HTMLElement>(".fm-list");
+  if (row && list) {
+    const top = row.offsetTop - list.offsetTop - (list.clientHeight - row.offsetHeight) / 2;
+    list.scrollTo({ top: Math.max(0, top), behavior: "smooth" });
+  }
   setTimeout(() => {
     if (focusedId.value === f.id) focusedId.value = null;
   }, 2500);
@@ -839,6 +845,7 @@ async function confirmDelete() {
 .fm {
   position: relative;
   overflow: hidden;
+  overflow: clip; /* not scrollable at all: focus/scroll can't shift it */
 }
 .fm > .fm-wrap {
   min-height: 0;
@@ -861,6 +868,10 @@ async function confirmDelete() {
 /* fixed top (bar, cards, column titles): only the list of runs scrolls */
 .fm > .fm-wrap {
   overflow: hidden;
+  overflow: clip; /* hidden still lets the browser scroll it (focus, find): clip never */
+}
+.fm-chrono {
+  font-variant-numeric: tabular-nums;
 }
 .fm > .fm-wrap > .fm-table {
   flex: 1 1 auto;

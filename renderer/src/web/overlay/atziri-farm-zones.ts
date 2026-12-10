@@ -5,10 +5,14 @@
 // "Abyss_Pinnacle" (Abyss boss) and the hubs / hideouts / towns that stop it:
 // "HideoutMaze", "ChayulaLeague" (level 65), "Abyss_Hub" (level 22), "G2_town".
 
+// PoE2 1.0 (Conquerors of Wraeclast, ids not seen yet, guessed from the
+// league): the player's stronghold / war camp is a hub (never a map), the
+// castles to siege and their treasury rooms are maps.
 /** areas that never count, whatever their level */
-const NOT_MAP = /hideout|town|_hub$|^hub|league$|^login|charactersel/i;
+const NOT_MAP =
+  /hideout|town|_hub$|^hub|league$|^login|charactersel|stronghold|warcamp|barracks/i;
 /** endgame areas whose name says so even without the "Map" prefix */
-const ENDGAME = /^map|domain|pinnacle|uberboss|citadel/i;
+const ENDGAME = /^map|domain|pinnacle|uberboss|citadel|castle|siege|treasury/i;
 
 /**
  * True for an endgame map: an atlas map ("Map…"), a mechanic or boss map

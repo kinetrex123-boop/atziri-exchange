@@ -216,7 +216,7 @@
           <div v-if="pickCell" class="cr-pick">
             <div class="cr-ptabs">
               <button
-                v-for="ty in CRAFT_TYPES"
+                v-for="ty in shownTypes"
                 :key="ty"
                 type="button"
                 :class="{ on: pickType === ty }"
@@ -349,6 +349,7 @@ import {
   changeCount,
   setCount,
   toggleArm,
+  disarm,
   setPaused,
   addBase,
   updateBase,
@@ -437,6 +438,12 @@ watch(
   { immediate: true },
 );
 
+// Atziri Exchange: leaving the Suivi tab for another tab disarms the currency.
+// Closing the overlay keeps it armed (Shift + clicks are counted in game).
+watch(hubTab, (tab, prev) => {
+  if (prev === "crafttrack" && tab !== "crafttrack") disarm();
+});
+
 // ---- sessions ----
 const renaming = shallowRef(false);
 const renameText = shallowRef("");
@@ -498,6 +505,12 @@ function commitCount(key: string) {
 const editing = shallowRef(false);
 const pickCell = shallowRef<string | null>(null);
 const pickType = shallowRef<string>("Currency");
+// a category poe.ninja has no item for (e.g. the 1.0 league one before launch) is hidden
+const shownTypes = computed(() =>
+  catalog.value.length
+    ? CRAFT_TYPES.filter((t) => catalog.value.some((c) => c.type === t))
+    : CRAFT_TYPES,
+);
 const search = shallowRef("");
 const searchEl = shallowRef<HTMLInputElement | null>(null);
 

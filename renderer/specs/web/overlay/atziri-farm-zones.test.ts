@@ -26,6 +26,11 @@ const REAL: Array<[string, number, boolean]> = [
   ["Abyss_Hub", 22, false],
   ["G2_town", 32, false],
   ["G2_9_2", 30, false], // campaign
+  // PoE2 1.0, guessed ids (to check in Client.txt after launch)
+  ["ConquerorsCastle_03", 80, true],
+  ["SiegeCastleTreasury", 80, true],
+  ["ConquerorsStronghold", 65, false],
+  ["Stronghold_Faction2", 70, false],
 ];
 
 describe("Chrono auto : zones de map", () => {

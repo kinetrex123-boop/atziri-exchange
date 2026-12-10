@@ -158,7 +158,8 @@ export const usePoeninja = createGlobalState(() => {
 
   let priceCache = new Map<string, CurrencyValue>();
 
-  async function load(force: boolean = false) {
+  // noCache: the Economy tab's "Actualiser" button, skip every HTTP cache
+  async function load(force: boolean = false, noCache: boolean = false) {
     const league = leagues.selected.value;
     if (!league || !league.isPopular || league.realm !== "pc-ggg") return;
     if (
@@ -171,10 +172,12 @@ export const usePoeninja = createGlobalState(() => {
     try {
       isLoading.value = true;
       downloadController = new AbortController();
+      const cache: RequestCache = noCache ? "no-store" : "default";
 
       ITEM_DROP.value = JSON.parse(
         await Host.proxy("api.exiledexchange2.dev/proxy/data/item-drop.json", {
           signal: downloadController.signal,
+          cache,
         }).then((r) => r.text()),
       );
 
@@ -196,6 +199,7 @@ export const usePoeninja = createGlobalState(() => {
           "api.exiledexchange2.dev/proxy/data/namespaceMap.json",
           {
             signal: downloadController.signal,
+            cache,
           },
         ).then((r) => r.text()),
       );
@@ -203,6 +207,7 @@ export const usePoeninja = createGlobalState(() => {
         `api.exiledexchange2.dev/proxy/${selectedLeagueToUrl(true)}/overviewData.json`,
         {
           signal: downloadController.signal,
+          cache,
         },
       );
       const jsonBlob = await response.text();
@@ -250,6 +255,12 @@ export const usePoeninja = createGlobalState(() => {
   function queuePricesFetch() {
     lastInterestTime = Date.now();
     load();
+  }
+
+  // Atziri Exchange: "Actualiser" button of the Economy tab
+  async function refreshPrices() {
+    lastInterestTime = Date.now();
+    await load(true, true);
   }
 
   function selectedLeagueToUrl(proxy: boolean): string {
@@ -469,6 +480,7 @@ export const usePoeninja = createGlobalState(() => {
     findPriceByQuery,
     autoCurrency,
     queuePricesFetch,
+    refreshPrices,
     cachedCurrencyByQuery,
     initialLoading: () => isLoading.value && !PRICES_DB.length,
     availableCoreCurrencies: readonly(availableCoreCurrencies),

@@ -65,6 +65,8 @@
     <WellRevealBadges v-if="!active && !hideUI" />
     <!-- Suivi craft: counter of the armed currency, while playing -->
     <CraftMini v-if="!active && !hideUI" />
+    <!-- Economy favorites: price alert banner, while playing -->
+    <PriceAlertToast v-if="!active && !hideUI" />
     <div
       v-if="showEditingNotification"
       class="widget-default-style p-6 bg-blue-600 mx-auto text-center text-base mt-6"
@@ -119,6 +121,7 @@ import PobComparePanel from "./PobComparePanel.vue";
 import CraftMini from "./CraftMini.vue";
 import RuneBadges from "./RuneBadges.vue";
 import WellRevealBadges from "./WellRevealBadges.vue";
+import PriceAlertToast from "./PriceAlertToast.vue";
 import { initWellReveal, wellReveal, hideWellReveal } from "./atziri-well-reveal";
 import { initCraftCapture, armedEntry } from "./atziri-craft";
 import { initRuneRewards, runeScan, hideRuneScan } from "./atziri-runes";
@@ -139,6 +142,7 @@ export default defineComponent({
     CraftMini,
     RuneBadges,
     WellRevealBadges,
+    PriceAlertToast,
   },
   setup() {
     usePoeninja();

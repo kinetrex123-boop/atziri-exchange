@@ -185,7 +185,29 @@
 
     <div v-show="hubTab === 'market'" class="ar-body">
       <fieldset class="ar-nav">
-        <legend>{{ tr("Catégories", "Categories") }}</legend>
+        <!-- header fixed in the frame: only the list below scrolls -->
+        <div class="ar-nav-legend">
+          <span>{{ tr("Catégories", "Categories") }}</span>
+          <!-- reload the prices from poe.ninja, skipping the caches -->
+          <button
+            type="button"
+            class="ar-refresh"
+            :disabled="refreshing"
+            :title="
+              tr(
+                'Actualiser les prix (poe.ninja)',
+                'Refresh prices (poe.ninja)',
+              )
+            "
+            @click="refreshMarket"
+          >
+            <i
+              class="fas fa-arrows-rotate"
+              :class="{ 'fa-spin': refreshing }"
+            ></i>
+          </button>
+        </div>
+        <div class="ar-nav-list">
         <button
           type="button"
           :aria-pressed="selectedType === FAV_TYPE"
@@ -221,6 +243,7 @@
           />
           <span>{{ categoryLabel(cat.type) }}</span>
         </button>
+        </div>
       </fieldset>
 
       <section class="ar-main">
@@ -250,10 +273,14 @@
                 "% since it was added to favorites.",
               )
             }}
+            <label class="ar-fav-toast">
+              <input v-model="toastEnabled" type="checkbox" />
+              {{ tr("Bandeau en jeu", "In-game banner") }}
+            </label>
             <span class="ar-muted">{{
               tr(
-                "Clique sur une alerte pour la remettre à zéro.",
-                "Click an alert to reset it.",
+                "Prix relus toutes les 10 min, même hub fermé. Clic sur une alerte : remise à zéro. Clic droit sur l'étoile : seuil et sens propres à l'objet.",
+                "Prices re-read every 10 min, even with the hub closed. Click an alert: reset. Right click the star: own threshold and direction.",
               )
             }}</span>
           </div>
@@ -328,6 +355,7 @@
                       : tr('Ajouter aux favoris', 'Add to favorites')
                   "
                   @click="toggleFav(row)"
+                  @contextmenu.prevent="openFavEdit(row, $event)"
                 >
                   <i :class="row.isFav ? 'fas fa-star' : 'far fa-star'"></i>
                 </button>
@@ -350,6 +378,25 @@
                   >{{ row.name }} <i class="fas fa-external-link-alt"></i
                 ></span>
                 <span v-else class="truncate">{{ row.name }}</span>
+                <!-- Favorites: price when starred -> now, alert threshold -->
+                <span
+                  v-if="selectedType === FAV_TYPE && row.isFav"
+                  class="ar-fav-move"
+                  :title="
+                    tr(
+                      'Prix de départ → prix actuel · seuil d\'alerte (clic droit sur l\'étoile pour changer)',
+                      'Starting price → current price · alert threshold (right click the star to change)',
+                    )
+                  "
+                  >{{ row.favFrom }} → {{ row.favTo }} ·
+                  {{ row.favThreshold }} %{{
+                    row.favDir === "up"
+                      ? " ▲"
+                      : row.favDir === "down"
+                        ? " ▼"
+                        : " ▲▼"
+                  }}</span
+                >
                 <button
                   v-if="row.alert"
                   type="button"
@@ -400,6 +447,74 @@
         </div>
       </section>
     </div>
+    <!-- Favorites: own threshold / direction of one item -->
+    <div
+      v-if="favEdit"
+      class="ar-fav-edit-back"
+      @click.self="favEdit = null"
+      @contextmenu.prevent="favEdit = null"
+    >
+      <div
+        class="ar-fav-edit"
+        :style="{ left: `${favEdit.x}px`, top: `${favEdit.y}px` }"
+      >
+        <div class="ar-fav-edit-title">
+          <i class="fas fa-star"></i>
+          <span class="truncate">{{ favEdit.name }}</span>
+          <button type="button" class="ar-fav-edit-x" @click="favEdit = null">
+            ✕
+          </button>
+        </div>
+        <div>
+          {{ tr("Seuil :", "Threshold:") }}
+          <input
+            v-model.number="favEdit.threshold"
+            type="number"
+            min="1"
+            class="ar-search ar-threshold"
+            :placeholder="String(alertThreshold)"
+            @keydown.enter="saveFavEdit"
+          />
+          %
+          <span class="ar-muted">{{
+            tr(
+              `(vide = seuil global ${alertThreshold} %)`,
+              `(empty = global threshold ${alertThreshold} %)`,
+            )
+          }}</span>
+        </div>
+        <div class="ar-fav-edit-dir">
+          <label
+            ><input v-model="favEdit.dir" type="radio" value="both" />
+            {{ tr("hausse + baisse", "up + down") }}</label
+          >
+          <label
+            ><input v-model="favEdit.dir" type="radio" value="up" />
+            {{ tr("hausse", "up") }}</label
+          >
+          <label
+            ><input v-model="favEdit.dir" type="radio" value="down" />
+            {{ tr("baisse", "down") }}</label
+          >
+        </div>
+        <div class="ar-muted">
+          {{
+            tr(
+              `Prix de départ : ${favEdit.from} (ajouté le ${favEdit.added})`,
+              `Starting price: ${favEdit.from} (added ${favEdit.added})`,
+            )
+          }}
+        </div>
+        <div class="ar-fav-edit-btns">
+          <button type="button" class="ar-fav-edit-ok" @click="saveFavEdit">
+            {{ tr("Enregistrer", "Save") }}
+          </button>
+          <button type="button" @click="resetFavEdit">
+            {{ tr("Remettre à zéro", "Reset") }}
+          </button>
+        </div>
+      </div>
+    </div>
     <ConfirmBox />
   </div>
 </template>
@@ -411,6 +526,7 @@ import {
   nextTick,
   onMounted,
   onUnmounted,
+  ref,
   shallowRef,
   watch,
 } from "vue";
@@ -454,6 +570,12 @@ import {
   toggleFavorite,
   acknowledgeAlert,
   changeSince,
+  setFavoriteOptions,
+  alertSign,
+  thresholdOf,
+  toastEnabled,
+  checkAlerts,
+  type AlertDir,
   type Favorite,
 } from "./atziri-favorites";
 import {
@@ -836,7 +958,12 @@ const LIVE_REFRESH_MS = 5 * 60 * 1000;
 const live = shallowRef(new Map<string, LiveCategory>());
 const liveLoading = shallowRef(false);
 
-async function fetchLive(type: string, force = false, silent = false) {
+async function fetchLive(
+  type: string,
+  force = false,
+  silent = false,
+  noCache = false,
+) {
   const league = leagues.selectedId.value;
   const cat = categories.value.find((c) => c.type === type);
   if (!league || !cat || !cat.cx) return;
@@ -847,7 +974,7 @@ async function fetchLive(type: string, force = false, silent = false) {
   try {
     // the category's name, then the names poe.ninja renamed it to
     for (const apiType of [type, ...(LIVE_TYPE_ALIASES[type] ?? [])]) {
-      const entry = await fetchLiveType(league, apiType);
+      const entry = await fetchLiveType(league, apiType, noCache);
       if (entry === "failed") return;
       if (entry && entry.lines.length) {
         const next = new Map(live.value);
@@ -875,10 +1002,12 @@ const LIVE_TYPE_ALIASES: Record<string, string[]> = {
 async function fetchLiveType(
   league: string,
   type: string,
+  noCache = false,
 ): Promise<LiveCategory | "failed"> {
   const query = `league=${encodeURIComponent(league).replace(/%20/g, "+")}&type=${encodeURIComponent(type)}`;
   const res = await Host.proxy(
     `poe.ninja/poe2/api/economy/exchange/current/overview?${query}`,
+    noCache ? { cache: "no-store" } : undefined,
   );
   if (!res.ok) return "failed";
   const data = (await res.json()) as {
@@ -996,9 +1125,18 @@ let refreshTimer: ReturnType<typeof setInterval> | undefined;
 onMounted(() => {
   ninja.queuePricesFetch();
   fetchLive(selectedType.value);
+  let closedTicks = 0;
   refreshTimer = setInterval(() => {
-    // nothing to refresh while the Shift + Space page is closed
-    if (!props.visible) return;
+    // page closed: only the favorites, every 10 min (price alert banner)
+    if (!props.visible) {
+      closedTicks++;
+      if (closedTicks % 2) return;
+      for (const type of new Set(favorites.value.map((f) => f.type))) {
+        fetchLive(type, true, true);
+      }
+      return;
+    }
+    closedTicks = 0;
     fetchLive(selectedType.value, true);
     for (const type of new Set(favorites.value.map((f) => f.type))) {
       if (type !== selectedType.value) fetchLive(type, true);
@@ -1338,6 +1476,11 @@ function buildRow(cat: MarketCategory, line: RowLine) {
   );
   const sinceFav = fav ? changeSince(fav, line.primaryValue) : 0;
   return {
+    favFrom: fav ? priceText(fav.refPrice) : "",
+    favTo: fav ? priceText(line.primaryValue) : "",
+    favThreshold: fav ? thresholdOf(fav) : 0,
+    favOwnThreshold: fav?.threshold,
+    favDir: (fav?.dir ?? "both") as AlertDir,
     key: `${cat.type}:${line.detailsId}:${line.variant ?? ""}`,
     type: cat.type,
     ns: cat.ns,
@@ -1355,8 +1498,70 @@ function buildRow(cat: MarketCategory, line: RowLine) {
     sparkPoints: sparkPoints(line.sparkline?.data ?? []),
     isFav: Boolean(fav),
     sinceFav,
-    alert: Boolean(fav) && Math.abs(sinceFav) >= alertThreshold.value,
+    alert: fav ? alertSign(fav, line.primaryValue) !== 0 : false,
   };
+}
+
+/** Short price text: "1,2 div", else Chaos or Exalted Orbs */
+function priceText(divines: number) {
+  const f = formatPrice(divines);
+  if (f.divText) return `${f.divText} div`;
+  return `${f.chaosText} ${f.chaosIcon === CURRENCY_ICONS.exalted ? "ex" : "c"}`;
+}
+
+// --- own threshold / direction of a favorite (right click on its star) ---
+const favEdit = ref<{
+  key: string;
+  name: string;
+  from: string;
+  added: string;
+  threshold: number | "" | null;
+  dir: AlertDir;
+  x: number;
+  y: number;
+  price: number;
+} | null>(null);
+
+function openFavEdit(row: Row, e: MouseEvent) {
+  if (!row.isFav) return;
+  const fav = favorites.value.find(
+    (f) =>
+      favKey(f) ===
+      favKey({ type: row.type, name: row.refName, variant: row.variant }),
+  );
+  if (!fav) return;
+  favEdit.value = {
+    key: favKey(fav),
+    name: row.name,
+    from: row.favFrom,
+    added: new Date(fav.addedAt).toLocaleDateString(dateLocale(), {
+      day: "numeric",
+      month: "short",
+    }),
+    threshold: fav.threshold ?? "",
+    dir: fav.dir ?? "both",
+    x: Math.min(e.clientX, window.innerWidth - 360),
+    y: Math.min(e.clientY, window.innerHeight - 220),
+    price: row.value,
+  };
+}
+
+function saveFavEdit() {
+  const ed = favEdit.value;
+  if (!ed) return;
+  const t = Number(ed.threshold);
+  setFavoriteOptions(ed.key, {
+    threshold: ed.threshold === "" || ed.threshold == null || !t ? null : t,
+    dir: ed.dir,
+  });
+  favEdit.value = null;
+}
+
+function resetFavEdit() {
+  const ed = favEdit.value;
+  if (!ed) return;
+  acknowledgeAlert(ed.key, ed.price);
+  favEdit.value = null;
 }
 
 type Row = ReturnType<typeof buildRow>;
@@ -1383,11 +1588,48 @@ const alertCount = computed(
   () =>
     favorites.value.filter((f) => {
       const line = findFavLine(f);
-      return (
-        line &&
-        Math.abs(changeSince(f, line.primaryValue)) >= alertThreshold.value
-      );
+      return line && alertSign(f, line.primaryValue) !== 0;
     }).length,
+);
+
+// "Actualiser" button: reload everything from poe.ninja, skipping the caches
+const refreshing = shallowRef(false);
+async function refreshMarket() {
+  if (refreshing.value) return;
+  refreshing.value = true;
+  try {
+    await ninja.refreshPrices();
+    const types = new Set(favorites.value.map((f) => f.type));
+    if (selectedType.value !== FAV_TYPE) types.add(selectedType.value);
+    await Promise.all(
+      [...types].map((type) => fetchLive(type, true, true, true)),
+    );
+  } finally {
+    refreshing.value = false;
+  }
+}
+
+// in-game banner: a favorite that crossed its threshold since last check
+watch(
+  [live, categories, alertThreshold],
+  () =>
+    checkAlerts((f) => {
+      const cat = categories.value.find((c) => c.type === f.type);
+      const line = findFavLine(f);
+      if (!cat || !line) return undefined;
+      const row = buildRow(cat, line);
+      return {
+        price: line.primaryValue,
+        item: {
+          key: row.key,
+          name: row.name,
+          icon: row.icon,
+          fromText: row.favFrom,
+          toText: row.favTo,
+        },
+      };
+    }),
+  { immediate: true },
 );
 
 // keep favorites' categories up to date with live data
@@ -1869,6 +2111,79 @@ const rows = computed(() => {
   width: 4rem;
   padding: 2px 6px;
 }
+.ar-fav-toast {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--accent);
+  cursor: pointer;
+}
+.ar-fav-move {
+  flex: none;
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.ar-fav-edit-back {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+}
+.ar-fav-edit {
+  position: fixed;
+  width: 340px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--accent);
+  border-radius: 6px;
+  background: var(--surface, #16120f);
+  color: var(--fg);
+  font-size: 13px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.6);
+}
+.ar-fav-edit-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+}
+.ar-fav-edit-title .fa-star {
+  color: var(--accent);
+}
+.ar-fav-edit-x {
+  margin-left: auto;
+  border: none;
+  background: none;
+  color: var(--muted);
+}
+.ar-fav-edit-dir {
+  display: flex;
+  gap: 12px;
+}
+.ar-fav-edit-dir label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+}
+.ar-fav-edit-btns {
+  display: flex;
+  gap: 8px;
+}
+.ar-fav-edit-btns button {
+  padding: 3px 10px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  background: transparent;
+  color: var(--fg);
+}
+.ar-fav-edit-btns .ar-fav-edit-ok {
+  border-color: var(--accent);
+  color: var(--accent);
+}
 
 /* Atziri Regex tab */
 .ar-hub .ar-paste {
@@ -2061,13 +2376,60 @@ const rows = computed(() => {
   padding: 0 4px;
 }
 
+.ar-nav-legend {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 4px 6px;
+  font-family: var(--display);
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--muted);
+  border-bottom: 1px solid var(--line);
+}
+
+/* only the categories scroll, under the fixed header */
+.ar-nav-list {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  overflow-y: auto;
+}
+
+/* small round icon button, not a category line */
+.ar-hub .ar-nav .ar-refresh {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  font-size: 11px;
+  color: var(--muted);
+  border-radius: 50%;
+}
+
+.ar-hub .ar-nav .ar-refresh:hover:not(:disabled) {
+  color: var(--accent);
+  transform: none;
+}
+
+.ar-hub .ar-nav .ar-refresh:disabled {
+  cursor: default;
+  color: var(--accent);
+}
+
 .ar-nav {
   width: 14rem;
   flex: none;
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  overflow-y: auto;
+  gap: 8px;
+  min-height: 0;
+  overflow: hidden;
 }
 
 /* .skinpick-like pressed buttons */

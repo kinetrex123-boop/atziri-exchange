@@ -256,6 +256,15 @@ export function toggleArm(key: string) {
   });
 }
 
+/** Disarms the armed currency, if any (leaving the Suivi tab) */
+export function disarm() {
+  if (craft.value.armedKey == null) return;
+  update((s) => {
+    s.armedKey = null;
+    s.paused = false;
+  });
+}
+
 export function setPaused(paused: boolean) {
   update((s) => {
     s.paused = paused;
@@ -305,13 +314,18 @@ export interface CatalogItem {
  * (Ritual = omens, Verisium = alloys, Ultimatum = soul cores) */
 export const CRAFT_TYPES = [
   "Currency", "Essences", "Ritual", "Breach", "Abyss",
-  "Verisium", "Runes", "Delirium", "Ultimatum",
+  "Verisium", "Runes", "Delirium", "Ultimatum", "Reforging",
 ] as const;
 // categories poe.ninja renamed
 const TYPE_ALIASES: Record<string, string[]> = {
   Ultimatum: ["SoulCores"],
   Ritual: ["Omens"],
   Delirium: ["Distilled", "DistilledEmotions"],
+  // PoE2 1.0 (Conquerors of Wraeclast): Scarlet Hide, Crimson Iron, Vermilion
+  // Gold and the Bloodvials of the castle treasuries. poe.ninja's category
+  // name is unknown before launch: the first one that answers wins, and if
+  // they end up in "Currency" this type simply stays empty (tab hidden)
+  Reforging: ["Conquerors", "ConquerorsOfWraeclast", "Bloodvials", "Treasury"],
 };
 export const CRAFT_TYPE_LABELS: Record<string, [string, string]> = {
   Currency: ["Objets monétaires", "Currency"],
@@ -323,6 +337,7 @@ export const CRAFT_TYPE_LABELS: Record<string, [string, string]> = {
   Runes: ["Runes", "Runes"],
   Delirium: ["Délire", "Delirium"],
   Ultimatum: ["Noyaux d'âme", "Soul cores"],
+  Reforging: ["Reforge", "Reforging"],
 };
 
 // ---- grid laid out like the game's Currency stash tab ----

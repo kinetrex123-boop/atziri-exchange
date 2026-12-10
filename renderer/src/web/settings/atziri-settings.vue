@@ -64,6 +64,33 @@
       </select>
     </div>
 
+    <!-- Atziri Exchange: mode FR + EN -->
+    <div class="mb-4">
+      <ui-checkbox v-model="bilingualOn">{{
+        tr("Mode « FR + EN »", "Mode « FR + EN »")
+      }}</ui-checkbox>
+      <div class="text-gray-500 text-sm mt-1">
+        {{
+          tr(
+            "Ctrl + D lit les objets copiés dans une autre langue (jeu en anglais) sans changer la langue de l'overlay : interface et mods restent en français, seul le nom de l'objet est en anglais.",
+            "Ctrl + D reads items copied in another language without changing the overlay language: interface and mods stay in the overlay language, only the item name is in English.",
+          )
+        }}
+      </div>
+      <div v-if="bilingualOn" class="flex flex-wrap gap-x-4 mt-1">
+        <span>{{ tr("Nom de l'objet :", "Item name:") }}</span>
+        <ui-radio v-model="bilingualNameStyle" value="en-fr">{{
+          tr("Anglais + français dessous", "English + overlay language below")
+        }}</ui-radio>
+        <ui-radio v-model="bilingualNameStyle" value="en">{{
+          tr("Anglais seul", "English only")
+        }}</ui-radio>
+        <ui-radio v-model="bilingualNameStyle" value="fr-en">{{
+          tr("Français + anglais dessous", "Overlay language + English below")
+        }}</ui-radio>
+      </div>
+    </div>
+
     <!-- Start with the game (Windows) -->
     <div v-if="autostart?.supported" class="mb-4">
       <ui-checkbox
@@ -1002,6 +1029,7 @@ import {
 import { brand, setBrand, brandIconUrl, BRAND_ICON_PRESETS } from "../atziri-brand";
 import { Host } from "@/web/background/IPC";
 import { tr, isFrench, dateLocale } from "@/web/atziri-lang";
+import { bilingualOn, bilingualNameStyle } from "@/web/atziri-bilingual";
 import {
   exportBackup,
   readBackup,
