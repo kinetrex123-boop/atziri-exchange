@@ -141,6 +141,12 @@ export function revealDetachedHub(): boolean {
   return true;
 }
 
+/** Tray menu "Ouvrir l'overlay": opens the detached window, game or not */
+export function openDetachedHub(port: number) {
+  if (!port && !process.env.VITE_DEV_SERVER_URL) return;
+  openWindow(port);
+}
+
 function closeWindow() {
   if (win && !win.isDestroyed()) win.close();
 }

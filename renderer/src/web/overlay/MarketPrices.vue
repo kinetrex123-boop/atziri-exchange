@@ -2018,6 +2018,17 @@ const rows = computed(() => {
   }
 }
 
+/* "1 div = 1787 ex" lines: the amount and its orb, then the result */
+.ar-conv-pair {
+  white-space: nowrap;
+  color: var(--muted);
+
+  b {
+    color: var(--fg);
+    font-weight: 600;
+  }
+}
+
 .ar-hub .ar-tabs .ar-tab-drop {
   box-shadow: inset 3px 0 var(--accent);
 }

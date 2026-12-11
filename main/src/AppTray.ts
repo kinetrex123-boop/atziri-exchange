@@ -2,6 +2,7 @@ import path from "path";
 import { app, Tray, Menu, shell, nativeImage, dialog } from "electron";
 import type { ServerEvents } from "./server";
 import { onBrand } from "./atziri-brand";
+import { openDetachedHub } from "./atziri-detached";
 
 export class AppTray {
   public overlayKey = "Shift + Space";
@@ -42,6 +43,13 @@ export class AppTray {
 
   rebuildMenu() {
     const contextMenu = Menu.buildFromTemplate([
+      // Atziri Exchange: the Shift + Space page in its own window, no game needed
+      {
+        label: "Ouvrir l'overlay",
+        click: () => {
+          openDetachedHub(this.serverPort);
+        },
+      },
       {
         label: "Settings/League",
         click: () => {

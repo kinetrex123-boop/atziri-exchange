@@ -1,6 +1,7 @@
 import path from "path";
 import { enableWebZoom, isPublicWebUrl, isFilterSite, isPoeSignIn, filterPopupOptions, guardPopup } from "../atziri-web-guard";
 import { BrowserWindow, dialog, shell, Menu } from "electron";
+import { uIOhook, UiohookKey } from "uiohook-napi";
 import {
   OverlayController,
   OVERLAY_WINDOW_OPTS,
@@ -17,6 +18,8 @@ export class OverlayWindow {
   private isOverlayKeyUsed = false;
   private shouldShowOverlay = true;
   private hideOverlayOnBlur = false;
+  /** Atziri Exchange: a screenshot was asked until this time (ms) */
+  private screenshotUntil = 0;
 
   constructor(
     private server: ServerEvents,
@@ -64,6 +67,19 @@ export class OverlayWindow {
     );
 
     this.window.webContents.on("before-input-event", this.handleExtraCommands);
+    // Atziri Exchange: Print Screen / Win + Shift + S open a capture tool that
+    // takes the focus: the overlay must not close for it
+    uIOhook.on("keydown", (e) => {
+      if (
+        e.keycode === UiohookKey.PrintScreen ||
+        (e.metaKey && e.shiftKey && e.keycode === UiohookKey.S)
+      ) {
+        this.screenshotUntil = Date.now() + 30_000;
+      }
+    });
+    this.window.on("focus", () => {
+      this.screenshotUntil = 0;
+    });
     // Atziri Exchange: the open overlay lost the focus to another program
     // (second screen...): close it now, while it is hidden, instead of when
     // the game comes back (it used to flash for a second then)
@@ -71,6 +87,8 @@ export class OverlayWindow {
       setTimeout(() => {
         if (!this.isInteractable || this.poeWindow.isActive) return;
         if (this.window?.isFocused()) return;
+        // a screenshot tool took the focus: keep the overlay open
+        if (Date.now() < this.screenshotUntil) return;
         this.isInteractable = false;
         // Windows shows the last image of the window when the game comes
         // back: keep it invisible until the closed state has been drawn
