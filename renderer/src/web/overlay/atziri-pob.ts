@@ -12,6 +12,7 @@ export interface PobStatus {
   ninjaCheckedAt: number | null;
   ninjaError: string | null;
   ninjaAuto: boolean;
+  solvedExileSavedAt: number | null;
 }
 
 export type PobStats = Record<string, number>;
@@ -77,6 +78,16 @@ export async function pobCompare(itemText: string) {
   return await json<PobCompare>(
     await fetch("/atziri-pob/compare", { method: "POST", body: itemText }),
   );
+}
+/** follows a build pasted from Solved Exile (code or link; empty = saved one) */
+export async function pobSelectSolvedExile(pasted: string) {
+  return await json<PobStatus>(
+    await fetch("/atziri-pob/select?file=solvedexile", { method: "POST", body: pasted }),
+  );
+}
+/** build code of the chosen build (PoB export format, read by Solved Exile) */
+export async function pobCode() {
+  return await json<{ code: string; name: string }>(await fetch("/atziri-pob/code"));
 }
 export async function pobOpen() {
   await fetch("/atziri-pob/open", { method: "POST" });

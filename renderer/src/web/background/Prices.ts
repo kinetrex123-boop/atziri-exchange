@@ -147,6 +147,9 @@ export const usePoeninja = createGlobalState(() => {
     undefined,
   );
 
+  // Atziri Exchange: every rate of the snapshot (Chaos / Exalted per Divine)
+  const divineRates = shallowRef<Record<string, number> | undefined>(undefined);
+
   const isLoading = shallowRef(false);
   let PRICES_DB: PriceDatabase = [];
   // Atziri Exchange: full poe.ninja overview, used by the market prices panel
@@ -224,19 +227,24 @@ export const usePoeninja = createGlobalState(() => {
       }
 
       // TODO: update to search for requested currency instead of divine
-      const divineRates = ninjaXchg.rates;
+      const snapshotRates = ninjaXchg.rates;
+      if (ninjaXchg.primary === "divine" && snapshotRates)
+        divineRates.value = { ...snapshotRates };
       const preferred = selectedCoreCurrency.value;
 
-      if (divineRates && Object.values(divineRates).some((v) => v >= 10)) {
+      if (
+        snapshotRates &&
+        Object.values(snapshotRates).some((v) => v >= 10)
+      ) {
         if (
           preferred &&
           preferred.id !== "div" &&
-          divineRates[preferred.id] >= 5
+          snapshotRates[preferred.id] >= 5
         ) {
-          xchgRate.value = divineRates[preferred.id];
+          xchgRate.value = snapshotRates[preferred.id];
           xchgRateCurrency.value = preferred.id;
         } else {
-          xchgRate.value = divineRates.exalted;
+          xchgRate.value = snapshotRates.exalted;
           xchgRateCurrency.value = "exalted";
         }
       }
@@ -476,6 +484,7 @@ export const usePoeninja = createGlobalState(() => {
     marketOverviews: readonly(marketOverviews),
     marketUpdatedAt: readonly(marketUpdatedAt),
     xchgRate: readonly(xchgRate),
+    divineRates: readonly(divineRates),
     xchgRateCurrency: readonly(selectedCoreCurrency),
     findPriceByQuery,
     autoCurrency,

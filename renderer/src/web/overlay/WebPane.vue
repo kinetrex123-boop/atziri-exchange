@@ -73,6 +73,7 @@ import {
   localizeUrl,
   tabGroup,
 } from "./atziri-hub";
+import { pobCode } from "./atziri-pob";
 
 const props = defineProps({
   tab: { type: Object as PropType<WebTab>, required: true },
@@ -140,6 +141,16 @@ watch(webviewEl, (el) => {
   el.addEventListener("did-navigate", onNav as EventListener);
   el.addEventListener("did-navigate-in-page", onNav as EventListener);
 });
+
+// Atziri: Solved Exile opens with the build chosen in the Stats tab (saved PoB
+// build or poe.ninja character), once per start of the overlay
+if (props.tab.id === "solvedexile" && webTabRequest.value?.tab !== "solvedexile") {
+  pobCode()
+    .then(({ code }) => {
+      load(`${props.tab.home}#build=${code}`);
+    })
+    .catch(() => undefined); // no build: Solved Exile home page
+}
 
 function load(url: string) {
   addressInput.value = url;

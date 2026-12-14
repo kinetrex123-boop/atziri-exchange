@@ -561,6 +561,11 @@ import WellPane from "./WellPane.vue";
 import RunesPane from "./RunesPane.vue";
 import RegexPane from "./RegexPane.vue";
 import ConverterBox from "./ConverterBox.vue";
+import {
+  ninjaExchangeRates,
+  ninjaIconUrl,
+  type NinjaExchangeData,
+} from "./atziri-ninja";
 import { setRates, registerRatesRefresher } from "./atziri-money";
 import { storageError, onWrongAddress, ATZIRI_PORT } from "@/web/atziri-storage";
 import {
@@ -1010,21 +1015,11 @@ async function fetchLiveType(
     noCache ? { cache: "no-store" } : undefined,
   );
   if (!res.ok) return "failed";
-  const data = (await res.json()) as {
-    core?: { rates?: Record<string, number> };
-    lines?: Array<{
-      id: string;
-      primaryValue: number;
-      volumePrimaryValue?: number;
-      sparkline?: { totalChange: number; data: Array<number | null> };
-    }>;
-    items?: Array<{
-      id: string;
-      name: string;
-      image?: string;
-      detailsId: string;
-    }>;
-  };
+  const data = (await res.json()) as NinjaExchangeData;
+  // prices in Divine Orbs, whatever currency poe.ninja quotes them in
+  const r = ninjaExchangeRates(data);
+  const div = r.divPerPrimary ?? (data.core?.primary === "exalted" ? 0 : 1);
+  if (!div) return "failed";
   const items = new Map((data.items ?? []).map((i) => [i.id, i]));
   const lines = (data.lines ?? []).flatMap((line) => {
     const item = items.get(line.id);
@@ -1032,18 +1027,21 @@ async function fetchLiveType(
     return [
       {
         name: item.name,
-        primaryValue: line.primaryValue,
-        volumePrimaryValue: line.volumePrimaryValue,
+        primaryValue: item.id === "divine" ? 1 : line.primaryValue * div,
+        volumePrimaryValue:
+          line.volumePrimaryValue != null
+            ? line.volumePrimaryValue * div
+            : undefined,
         detailsId: item.detailsId,
         sparkline: line.sparkline ?? { totalChange: 0, data: [] },
-        icon: item.image ? `https://web.poecdn.com${item.image}` : undefined,
+        icon: ninjaIconUrl(item.image),
       },
     ];
   });
   return {
     lines,
-    chaosPerDivine: data.core?.rates?.chaos,
-    exaltedPerDivine: data.core?.rates?.exalted,
+    chaosPerDivine: r.chaosPerDivine,
+    exaltedPerDivine: r.exaltedPerDivine,
     at: Date.now(),
   };
 }
@@ -1383,7 +1381,7 @@ const chaosPerDivine = computed<number | undefined>(() => {
   if (ratesEntry.value?.chaosPerDivine) return ratesEntry.value.chaosPerDivine;
   const cur = ninja.xchgRateCurrency.value;
   if (cur?.id === "chaos" && ninja.xchgRate.value) return ninja.xchgRate.value;
-  return undefined;
+  return ninja.divineRates.value?.chaos || undefined;
 });
 
 // Exalted per Divine, from live data or the background price snapshot
@@ -1393,7 +1391,7 @@ const exaltedPerDivine = computed<number | undefined>(() => {
   const cur = ninja.xchgRateCurrency.value;
   if (cur?.id === "exalted" && ninja.xchgRate.value)
     return ninja.xchgRate.value;
-  return undefined;
+  return ninja.divineRates.value?.exalted || undefined;
 });
 
 /**

@@ -8,6 +8,7 @@ export type WebTabId =
   | "craft"
   | "ninja"
   | "mobalytics"
+  | "solvedexile"
   | "trade"
   | "regexeng"
   | "lootfilter"
@@ -51,6 +52,14 @@ export const WEB_TABS: WebTab[] = [
     label: "Mobalytics",
     home: "https://mobalytics.gg/poe-2/starter-builds",
     icon: "atz-ico-mobalytics",
+  },
+  // build planner (up to date for PoE2 1.0): opens with the build of the
+  // Stats tab (see WebPane.vue)
+  {
+    id: "solvedexile",
+    label: "Solved Exile",
+    home: "https://app.solvedexile.com/poe2",
+    icon: "fa-project-diagram",
   },
   {
     id: "trade",
@@ -164,6 +173,9 @@ export function openInHub(url: string, tab: WebTabId = "poedb") {
 
 /** Records the page a web tab is showing */
 export function rememberTabUrl(tab: WebTabId, url: string) {
+  // Solved Exile: the build code in the address is not kept (long, and the
+  // build is loaded again from the Stats tab on next start)
+  if (tab === "solvedexile") url = url.replace(/#build=.*$/, "");
   if (webTabUrls.value[tab] === url) return;
   webTabUrls.value = { ...webTabUrls.value, [tab]: url };
 }
@@ -252,6 +264,7 @@ export const TAB_GROUPS: Record<string, TabView[]> = {
     { tab: "ninja", icon: "fa-chart-line", fr: "poe.ninja", en: "poe.ninja" },
     { tab: "mobalytics", icon: "atz-ico-mobalytics", fr: "Mobalytics", en: "Mobalytics" },
     { tab: "stats", icon: "fa-chart-bar", fr: "Stats", en: "Stats" },
+    { tab: "solvedexile", icon: "fa-project-diagram", fr: "Solved Exile", en: "Solved Exile" },
   ],
   // Regex button: poe2.re (English) and the Atziri Regex page (French)
   regex: [

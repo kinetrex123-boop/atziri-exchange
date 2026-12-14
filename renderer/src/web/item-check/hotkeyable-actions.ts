@@ -51,6 +51,10 @@ const POE2DB_CONVERSIONS = new Map([
   [ItemCategory.Shield, "Shields"],
   [ItemCategory.Focus, "Foci"],
   [ItemCategory.Buckler, "Bucklers"],
+  [ItemCategory.TowerShield, "Tower_Shields"],
+  [ItemCategory.Targe, "Targes"],
+  [ItemCategory.CrestShield, "Crest_Shields"],
+  [ItemCategory.Trap, "Traps"],
   // Jewels
   ["Ruby", "Ruby"],
   ["Emerald", "Emerald"],

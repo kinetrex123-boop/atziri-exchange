@@ -36,6 +36,9 @@
       <!-- build choice -->
       <div class="st-head">
         <select class="ar-search st-select" :value="status?.selected ?? 'latest'" @change="choose(($event.target as HTMLSelectElement).value)">
+          <option value="solvedexile">
+            {{ status?.solvedExileSavedAt ? tr("Solved Exile (build enregistré)", "Solved Exile (saved build)") : tr("Mon build Solved Exile (coller le code)", "My Solved Exile build (paste the code)") }}
+          </option>
           <option value="ninja">
             {{ status?.ninja ? `poe.ninja · ${status.ninja.character}` : tr("Mon personnage sur poe.ninja (auto)", "My character on poe.ninja (auto)") }}
           </option>
@@ -75,6 +78,21 @@
           · {{ tr("vérifié toutes les 5 min", "checked every 5 min") }}
         </span>
         <span v-if="status?.ninjaError" class="st-err">{{ status.ninjaError }}</span>
+      </div>
+      <!-- Atziri: build pasted from Solved Exile (up to date for PoE2 1.0) -->
+      <div v-if="seMode" class="st-ninja">
+        <input
+          v-model.trim="seCode"
+          class="ar-search st-url"
+          :placeholder="tr('Colle ici le code du build (Solved Exile → Share → copier le code)', 'Paste the build code here (Solved Exile → Share → copy the code)')"
+          @keydown.enter="useSolvedExile"
+        />
+        <button type="button" class="st-btn" @click="useSolvedExile">{{ tr("Enregistrer", "Save") }}</button>
+        <span v-if="status?.solvedExileSavedAt" class="st-muted">
+          {{ tr("Enregistré le", "Saved on") }} {{ new Date(status.solvedExileSavedAt).toLocaleString(isFr ? "fr-FR" : "en-GB", { dateStyle: "short", timeStyle: "short" }) }}
+          · {{ tr("re-colle après chaque changement de build", "paste again after each build change") }}
+        </span>
+        <span v-if="seError" class="st-err">{{ seError }}</span>
       </div>
       <!-- ask poe.ninja to fetch the character again (its "Refresh character") -->
       <div v-if="status?.selected === 'ninja' && status.ninja" class="st-ninja st-small">
@@ -198,6 +216,7 @@ import {
   pobStats,
   pobOpen,
   pobSelectNinja,
+  pobSelectSolvedExile,
   pobNinjaRefresh,
   slotLabel,
   fmtNum,
@@ -261,6 +280,21 @@ async function refresh() {
 }
 
 async function choose(file: string) {
+  pickingSE.value = false;
+  pickingNinja.value = false;
+  if (file === "solvedexile") {
+    if (!status.value?.solvedExileSavedAt) {
+      pickingSE.value = true; // code to paste first
+      return;
+    }
+    try {
+      status.value = await pobSelectSolvedExile("");
+    } catch {
+      // ignore
+    }
+    await refresh();
+    return;
+  }
   if (file === "ninja" && !status.value?.ninja) {
     pickingNinja.value = true; // link to paste first
     return;
@@ -326,6 +360,32 @@ async function ninjaRefresh() {
 async function refreshAll() {
   if (status.value?.selected === "ninja" && status.value.ninja) await ninjaRefresh();
   else await refresh();
+}
+
+// --- build pasted from Solved Exile ---
+const pickingSE = shallowRef(false);
+const seCode = shallowRef("");
+const seError = shallowRef("");
+const seMode = computed(() => pickingSE.value || status.value?.selected === "solvedexile");
+async function useSolvedExile() {
+  if (!seCode.value) return;
+  loading.value = true;
+  error.value = "";
+  seError.value = "";
+  try {
+    status.value = await pobSelectSolvedExile(seCode.value);
+    pickingSE.value = false;
+    seCode.value = "";
+  } catch (e) {
+    const msg = (e as Error).message;
+    seError.value = /solvedexile:/.test(msg)
+      ? tr("Code non reconnu : dans Solved Exile, Share puis copie le code du build (texte long), et colle-le ici.", "Code not recognised: in Solved Exile, Share then copy the build code (long text), and paste it here.")
+      : msg;
+    loading.value = false;
+    return;
+  }
+  loading.value = false;
+  await refresh();
 }
 
 // --- character followed on poe.ninja ---

@@ -1,6 +1,6 @@
 <template>
   <!-- Atziri Exchange: Divine / Chaos / Exalted converter at poe.ninja rates -->
-  <div class="ar-converter" :title="tr('Convertisseur au taux poe.ninja du moment', 'Converter at the current poe.ninja rate')">
+  <div class="ar-converter" :title="boxTitle">
     <input
       v-model.number="amount"
       type="number"
@@ -44,6 +44,9 @@ import { computed, shallowRef } from "vue";
 import { displayRounding } from "@/web/background/Prices";
 import { rates, CURRENCY_ICONS } from "./atziri-money";
 import { tr } from "@/web/atziri-lang";
+import { useLeagues } from "@/web/background/Leagues";
+
+const leagues = useLeagues();
 
 type Cur = "div" | "chaos" | "exalted";
 const CURRENCIES: Array<{ id: Cur; label: string; labelEn: string; icon: string }> = [
@@ -91,4 +94,13 @@ const lines = computed<Line[]>(() => {
 });
 
 const anyPair = computed(() => lines.value.some((l) => l.big));
+
+// rates missing: say so instead of a silent "—"
+const ratesMissing = computed(() => !rates.value.chaos || !rates.value.exalted);
+const boxTitle = computed(() => {
+  if (!ratesMissing.value)
+    return tr("Convertisseur au taux poe.ninja du moment", "Converter at the current poe.ninja rate");
+  const league = leagues.selectedId.value ?? "?";
+  return tr(`Taux indisponibles pour ${league}`, `Rates unavailable for ${league}`);
+});
 </script>

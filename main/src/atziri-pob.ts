@@ -7,7 +7,8 @@
 // when the file changes (saved again in PoB).
 //
 // Routes: GET /atziri-pob/status, POST /atziri-pob/select?file=,
-//         GET /atziri-pob/stats, POST /atziri-pob/compare (body: item text)
+//         GET /atziri-pob/stats, POST /atziri-pob/compare (body: item text),
+//         GET /atziri-pob/code (build code for Solved Exile)
 import { app, shell } from "electron";
 import { spawn, type ChildProcessWithoutNullStreams } from "child_process";
 import fs from "fs";
@@ -34,8 +35,9 @@ interface NinjaChar {
   character: string;
 }
 interface Settings {
-  // a saved PoB build, "latest" saved one, or "ninja" (character on poe.ninja)
-  file: string | "latest" | "ninja";
+  // a saved PoB build, "latest" saved one, "ninja" (character on poe.ninja)
+  // or "solvedexile" (build code pasted from Solved Exile)
+  file: string | "latest" | "ninja" | "solvedexile";
   ninja?: NinjaChar;
   ninjaAuto?: boolean; // ask poe.ninja to refresh the character regularly
 }
@@ -170,6 +172,36 @@ async function refreshNinja(logger: Logger, force = false) {
   })();
   await ninjaRunning;
 }
+// ---- build pasted from Solved Exile (its build code, PoB format) ----
+const SE_FILE = () => path.join(app.getPath("userData"), "atziri-pob-solvedexile.xml");
+
+/** build code from what the player pasted: the code itself, a link with
+ *  #build=<code>, or a pobb.in link */
+async function solvedExileXml(pasted: string): Promise<string> {
+  let text = pasted.trim();
+  const hash = /[#?&]build=([^&\s]+)/.exec(text);
+  if (hash) text = decodeURIComponent(hash[1]);
+  const pobbin = /^https?:\/\/pobb\.in\/([A-Za-z0-9_-]+)/i.exec(text);
+  if (pobbin) {
+    const res = await fetch(`https://pobb.in/${pobbin[1]}/raw`, { headers: UA });
+    if (!res.ok) throw new Error(`pobb.in ${res.status}`);
+    text = (await res.text()).trim();
+  } else if (/^https?:\/\//i.test(text)) {
+    throw new Error("solvedexile: link without code");
+  }
+  text = text.replace(/\s+/g, "");
+  let xml = "";
+  try {
+    xml = zlib
+      .inflateSync(Buffer.from(text.replace(/-/g, "+").replace(/_/g, "/"), "base64"))
+      .toString("utf8");
+  } catch {
+    // not a build code
+  }
+  if (!xml.includes("<PathOfBuilding")) throw new Error("solvedexile: bad code");
+  return xml;
+}
+
 function saveSettings(s: Settings) {
   try {
     fs.writeFileSync(SETTINGS_FILE(), JSON.stringify(s));
@@ -231,6 +263,37 @@ function stop() {
   waiting.clear();
 }
 
+// The LuaJIT runtime must match the one Path of Building ships: PoB 0.25
+// (PoE2 1.0) uses its own LuaJIT (lua51.dll, with "+=" operators) and our
+// bundled lua51.dll can no longer read its code. So luajit.exe is run with
+// PoB's own lua51.dll: a copy of luajit.exe whose version symbol is set to
+// the one of PoB's lua51.dll is kept in userData (no lua51.dll next to it,
+// Windows then finds PoB's one in the working folder). Falls back to the
+// bundled pair if PoB's version symbol cannot be read.
+const LJ_SYM = /luaJIT_version_2_1_\d+/;
+function luajitExe(logger: Logger): string {
+  const bundled = path.join(bridgeDir(), "luajit.exe");
+  try {
+    const pobDll = fs.readFileSync(path.join(POB_DIR(), "lua51.dll")).toString("latin1");
+    const want = LJ_SYM.exec(pobDll)?.[0];
+    const exe = fs.readFileSync(bundled);
+    const have = LJ_SYM.exec(exe.toString("latin1"))?.[0];
+    if (!want || !have || want.length !== have.length) return bundled;
+    const dir = path.join(app.getPath("userData"), "atziri-pob-luajit");
+    const out = path.join(dir, "luajit.exe");
+    const patched = Buffer.from(exe.toString("latin1").split(have).join(want), "latin1");
+    if (!fs.existsSync(out) || !fs.readFileSync(out).equals(patched)) {
+      fs.mkdirSync(dir, { recursive: true });
+      fs.writeFileSync(out, patched);
+      logger.write(`info [Atziri PoB] LuaJIT set to ${want}`);
+    }
+    return out;
+  } catch (e) {
+    logger.write(`warn [Atziri PoB] LuaJIT copy failed: ${String(e)}`);
+    return bundled;
+  }
+}
+
 async function start(logger: Logger): Promise<void> {
   if (ready) { await ready; return; }
   ready = new Promise<void>((resolve, reject) => {
@@ -239,7 +302,7 @@ async function start(logger: Logger): Promise<void> {
       reject(new Error("Path of Building (PoE2) not found"));
       return;
     }
-    const p = spawn(path.join(dir, "luajit.exe"), [path.join(dir, "atziri-pob.lua")], {
+    const p = spawn(luajitExe(logger), [path.join(dir, "atziri-pob.lua")], {
       cwd: POB_DIR(),
       env: { ...process.env, ATZIRI_POB_WRAPPER: path.join(dir, "HeadlessWrapper.lua") },
       windowsHide: true,
@@ -272,10 +335,15 @@ async function start(logger: Logger): Promise<void> {
         }
       }
     });
+    let errText = "";
     p.stderr.on("data", (d: Buffer) => {
+      errText = (errText + d.toString()).slice(-600);
       logger.write(`warn [Atziri PoB] ${d.toString().slice(0, 300)}`);
     });
-    p.on("exit", () => {
+    p.on("exit", (code) => {
+      // stopped before being ready: say why at once (no 60 s wait)
+      clearTimeout(timer);
+      reject(new Error(`engine exited (${code}): ${errText.trim().split("\n")[0] || "no message"}`));
       if (proc === p) stop();
     });
   });
@@ -307,6 +375,7 @@ async function send<T>(logger: Logger, cmd: Record<string, unknown>): Promise<T>
 function currentFile(): string | null {
   const s = loadSettings();
   if (s.file === "ninja") return fs.existsSync(NINJA_FILE()) ? NINJA_FILE() : null;
+  if (s.file === "solvedexile") return fs.existsSync(SE_FILE()) ? SE_FILE() : null;
   if (s.file !== "latest" && fs.existsSync(s.file)) return s.file;
   return listBuilds()[0]?.file ?? null;
 }
@@ -339,6 +408,7 @@ function status() {
     ninjaCheckedAt: ninjaState.checkedAt || null,
     ninjaError: ninjaState.error ?? null,
     ninjaAuto: false, // removed (audit B5)
+    solvedExileSavedAt: fs.existsSync(SE_FILE()) ? fs.statSync(SE_FILE()).mtimeMs : null,
   };
 }
 
@@ -395,6 +465,19 @@ export function setupAtziriPob(server: Server, logger: Logger) {
           .catch(fail);
         return;
       }
+      if (file === "solvedexile") {
+        // body: build code (or link) pasted from Solved Exile; empty = the one
+        // already saved
+        readBody(req)
+          .then(async (pasted) => {
+            if (pasted.trim()) fs.writeFileSync(SE_FILE(), await solvedExileXml(pasted));
+            else if (!fs.existsSync(SE_FILE())) throw new Error("solvedexile: no code");
+            saveSettings({ ...prev, file });
+            sendJson(res, 200, status());
+          })
+          .catch((e: Error) => { sendJson(res, 400, { ...status(), error: e.message }); });
+        return;
+      }
       const ok = file === "latest" || listBuilds().some((b) => b.file === file);
       if (ok) saveSettings({ ...prev, file });
       sendJson(res, ok ? 200 : 400, status());
@@ -405,6 +488,23 @@ export function setupAtziriPob(server: Server, logger: Logger) {
     } else if (url.startsWith("/atziri-pob/ninja-refresh") && req.method === "POST") {
       ninjaReread(logger)
         .then((r) => { sendJson(res, 200, { ...status(), refresh: r }); })
+        .catch(fail);
+    } else if (url.startsWith("/atziri-pob/code")) {
+      // Atziri: build code (PoB export format) of the chosen build, for the
+      // Solved Exile tab (opened with app.solvedexile.com/poe2#build=<code>)
+      refreshNinja(logger)
+        .catch(() => undefined)
+        .then(() => {
+          const file = currentFile();
+          if (!file) throw new Error("no build");
+          const xml = fs.readFileSync(file);
+          const code = zlib
+            .deflateSync(xml, { level: 9 })
+            .toString("base64")
+            .replace(/\+/g, "-")
+            .replace(/\//g, "_");
+          sendJson(res, 200, { code, name: path.basename(file).replace(/\.xml$/i, "") });
+        })
         .catch(fail);
     } else if (url.startsWith("/atziri-pob/open") && req.method === "POST") {
       const exe = path.join(POB_DIR(), "Path of Building-PoE2.exe");

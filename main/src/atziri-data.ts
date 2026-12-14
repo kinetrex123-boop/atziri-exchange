@@ -118,6 +118,43 @@ function writeIndex(
   fs.writeFileSync(file, Buffer.from(data.buffer));
 }
 
+/**
+ * Atziri : depuis EE2 0.16.5 (PoE2 1.0), stats.ndjson contient des lignes
+ * « groupe » ({ resolve, stats: [...] }) que notre code ne lit pas encore.
+ * On les remplace par une ligne simple par ref : celle de la liste livrée avec
+ * l'appli si elle existe, sinon la 1re stat du groupe.
+ */
+function flattenStatGroups(text: string, bundledText: string): string {
+  if (!text.includes('"resolve"')) return text;
+  const bundled = new Map<string, string>();
+  for (const line of bundledText.split("\n")) {
+    if (!line.trim()) continue;
+    try {
+      const o = JSON.parse(line);
+      if (typeof o.ref === "string" && !bundled.has(o.ref)) bundled.set(o.ref, line);
+    } catch {}
+  }
+  const lines = text.split("\n").filter((l) => l.trim());
+  const objs = lines.map((l) => JSON.parse(l));
+  const plainRefs = new Set<string>();
+  for (const o of objs) if (!Array.isArray(o.stats)) plainRefs.add(o.ref);
+  const seen = new Set<string>();
+  const out: string[] = [];
+  objs.forEach((o, i) => {
+    if (!Array.isArray(o.stats)) {
+      out.push(lines[i]);
+      seen.add(o.ref);
+      return;
+    }
+    for (const st of o.stats) {
+      if (typeof st?.ref !== "string" || seen.has(st.ref) || plainRefs.has(st.ref)) continue;
+      seen.add(st.ref);
+      out.push(bundled.get(st.ref) ?? JSON.stringify(st));
+    }
+  });
+  return out.join("\n") + "\n";
+}
+
 /** Parses an ndjson file, throws when a line is not valid */
 function parseLines(text: string, check: (o: any) => boolean) {
   if (!text.endsWith("\n")) throw new Error("missing final newline");
@@ -191,7 +228,7 @@ async function updateLanguage(lang: string, logger: Logger, force = false) {
     : items.text;
   const statsText = stats.notModified
     ? fs.readFileSync(cachedFile(lang, "stats.ndjson"), "utf8")
-    : stats.text;
+    : flattenStatGroups(stats.text, fs.readFileSync(bundledFile(lang, "stats.ndjson"), "utf8"));
 
   // validate: every line well formed, and no big loss compared to the bundle
   // (some bundled entries legitimately have no name, only a namespace)

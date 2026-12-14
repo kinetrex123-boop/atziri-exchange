@@ -8,6 +8,7 @@ import { Host } from "@/web/background/IPC";
 import { ITEM_BY_REF } from "@/assets/data";
 import { useLeagues } from "@/web/background/Leagues";
 import { setRates } from "./atziri-money";
+import { ninjaExchangeRates, ninjaIconUrl, type NinjaExchangeData } from "./atziri-ninja";
 import { readJson, writeItem, setAside, guardVersion, DATA_VERSION } from "@/web/atziri-storage";
 
 export interface CraftEntry {
@@ -449,13 +450,13 @@ export async function loadCatalog(force = false) {
     for (const r of results) {
       if (!r) continue;
       const { type } = r;
-      const data = r.data as {
-        core?: { rates?: Record<string, number> };
-        lines?: Array<{ id: string; primaryValue: number }>;
-        items?: Array<{ id: string; name: string; image?: string }>;
-      };
-      exalted ??= data.core?.rates?.exalted;
-      chaos ??= data.core?.rates?.chaos;
+      const data = r.data as NinjaExchangeData;
+      const rt = ninjaExchangeRates(data);
+      const div =
+        rt.divPerPrimary ?? (data.core?.primary === "exalted" ? 0 : 1);
+      if (!div) continue;
+      exalted ??= rt.exaltedPerDivine;
+      chaos ??= rt.chaosPerDivine;
       const byId = new Map((data.items ?? []).map((i) => [i.id, i]));
       for (const line of data.lines ?? []) {
         const item = byId.get(line.id);
@@ -464,8 +465,8 @@ export async function loadCatalog(force = false) {
           key: `${type}|${item.name}`,
           type,
           ref: item.name,
-          icon: item.image ? `https://web.poecdn.com${item.image}` : undefined,
-          divines: line.primaryValue,
+          icon: ninjaIconUrl(item.image),
+          divines: line.primaryValue * div,
         });
       }
     }

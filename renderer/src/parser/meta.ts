@@ -65,6 +65,11 @@ export enum ItemCategory {
   Talisman = "Talisman",
   Augment = "Augment",
   Wombgift = "BrequelFruit",
+  // Atziri : nouvelles classes PoE2 1.0 (valeurs = craftable.category des données EE2 0.16.5)
+  Trap = "Trap",
+  TowerShield = "TowerShield",
+  Targe = "Targe",
+  CrestShield = "CrestShield",
 }
 
 export const WEAPON_ONE_HANDED_MELEE = new Set([
@@ -81,6 +86,7 @@ export const WEAPON_ONE_HANDED_MELEE = new Set([
 export const WEAPON_ONE_HANDED = new Set([
   ItemCategory.Sceptre,
   ItemCategory.Wand,
+  ItemCategory.Trap,
   ...WEAPON_ONE_HANDED_MELEE,
 ]);
 
@@ -114,6 +120,9 @@ export const ARMOUR = new Set([
   ItemCategory.Shield,
   ItemCategory.Focus,
   ItemCategory.Buckler,
+  ItemCategory.TowerShield,
+  ItemCategory.Targe,
+  ItemCategory.CrestShield,
 ]);
 
 export const ACCESSORY = new Set([

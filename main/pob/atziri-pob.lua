@@ -168,8 +168,16 @@ local function modLines(item)
   return t
 end
 
+-- PoB 0.25+ (PoE2 1.0) creates items with new("Item"):Item(raw);
+-- older versions with new("Item", raw)
+local function newItem(raw)
+  local ok, item = pcall(function() return new("Item"):Item(raw) end)
+  if ok and item then return item end
+  return new("Item", raw)
+end
+
 local function compare(rawItem)
-  local item = new("Item", rawItem)
+  local item = newItem(rawItem)
   if not item.base then
     return nil, "unknown base"
   end
