@@ -137,8 +137,8 @@ export default {
   VEILED_MODS: ['Chosen', 'of the Order'],
   // [Array]
   INCURSION_MODS: ['Guatelitzi\'s', 'Xopec\'s', 'Topotante\'s', 'Tacati\'s', 'Matatl\'s', 'of Matatl', 'Citaqualotl\'s', 'of Citaqualotl', 'of Tacati', 'of Guatelitzi', 'of Puhuarte'],
-  ITEM_SUPERIOR: /^(.*) supérieur$/,
-  ITEM_EXCEPTIONAL: /^Exceptionnel (.*)$/,
+  ITEM_SUPERIOR: /^(.*) supérieure?s?$/,
+  ITEM_EXCEPTIONAL: /^(.*) exceptionnel(?:le)?s?$/,
   MAP_BLIGHTED: /^(.*) infestée$/,
   MAP_BLIGHT_RAVAGED: /^(.*) ravagée par l'Infestation$/,
   ITEM_SYNTHESISED: /^(.*) synthétisé$/,

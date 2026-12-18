@@ -289,7 +289,6 @@ export class Shortcuts {
         const { action } = entry;
 
         const pressPosition = screen.getCursorScreenPoint();
-
         this.clipboard
           .readItemText()
           .then((clipboard) => {

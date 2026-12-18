@@ -241,8 +241,9 @@ export function createFilters(
     ) {
       filters.quality = {
         value: item.quality,
-        // Not by default if rare, since most of craft is likely already done (and don't care about it on finished items)
-        disabled: item.rarity === ItemRarity.Rare,
+        // Atziri: quality > 20 = exceptional base. Shown, but not ticked by
+        // default: forcing it often gave 0 results. Tick it to compare.
+        disabled: true,
       };
     } else if (item.category === ItemCategory.Charm) {
       filters.quality = {
@@ -270,9 +271,9 @@ export function createFilters(
     if (item.augmentSockets.current) {
       filters.augmentSockets = {
         value: item.augmentSockets.current,
-        disabled:
-          item.augmentSockets.current <= item.augmentSockets.normal &&
-          !item.isCorrupted,
+        // Atziri: extra sockets (exceptional base) shown but not ticked by
+        // default, it made the search too strict (often 0 results).
+        disabled: !item.isCorrupted,
       };
     }
   }

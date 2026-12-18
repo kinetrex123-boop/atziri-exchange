@@ -17,6 +17,8 @@ export interface ItemCheckWidget extends Widget {
   atziriRuneKey?: string | null;
   // Atziri Exchange: reads the 3 Well of Souls choices and shows their tiers
   atziriWellKey?: string | null;
+  // Atziri Exchange: adds the hovered Ritual reward (price + tribute cost)
+  atziriRitualKey?: string | null;
   craftOfExileKey: string | null;
   stashSearchKey: string | null;
   samePricedKey: string | null;

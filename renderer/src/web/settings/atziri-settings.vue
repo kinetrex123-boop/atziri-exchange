@@ -224,7 +224,7 @@
         </div>
       </div>
       <div class="atz-hk-group">
-        <div class="atz-hk-title"><i class="fas fa-skull"></i>{{ tr("Abysse et Expédition", "Abyss & Expedition") }}</div>
+        <div class="atz-hk-title"><i class="fas fa-skull"></i>{{ tr("Abysse, Expédition et Rituel", "Abyss, Expedition & Ritual") }}</div>
         <div class="atz-hk-note">{{ tr("Onglet Abysse masqué pour l'instant : les raccourcis marchent quand même.", "Abyss tab hidden for now: the hotkeys still work.") }}</div>
         <div class="atz-hk-rows">
           <div class="atz-hk-row">
@@ -240,6 +240,13 @@
               <span class="atz-hk-desc">{{ tr("Lit les 3 choix du Well of Souls et affiche leur tier.", "Reads the 3 Well of Souls choices and shows their tier.") }}</span>
             </div>
             <hotkey-input v-model="wellKey" class="w-48" />
+          </div>
+          <div class="atz-hk-row">
+            <div class="atz-hk-text">
+              <label>{{ tr("Prix des récompenses de Rituel", "Prices of the Ritual rewards") }}</label>
+              <span class="atz-hk-desc">{{ tr("Survole une récompense de la fenêtre Faveurs : son prix sur le marché s'ajoute à la liste.", "Hover a reward of the Favours window: its market price is added to the list.") }}</span>
+            </div>
+            <hotkey-input v-model="ritualKey" class="w-48" />
           </div>
         </div>
       </div>
@@ -1392,6 +1399,7 @@ const pobKey = configModelValue(() => itemCheck.value, "atziriPobKey");
 const craftPauseKey = configModelValue(() => itemCheck.value, "atziriCraftPauseKey");
 const runeKey = configModelValue(() => itemCheck.value, "atziriRuneKey");
 const wellKey = configModelValue(() => itemCheck.value, "atziriWellKey");
+const ritualKey = configModelValue(() => itemCheck.value, "atziriRitualKey");
 
 // the two price check hotkeys, shown one by one with their description
 const priceCheckItems = computed(

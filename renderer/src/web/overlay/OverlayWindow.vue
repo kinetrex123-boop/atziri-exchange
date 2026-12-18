@@ -63,6 +63,7 @@
     <!-- Rune Rewards: prices next to the rewards read on screen -->
     <RuneBadges v-if="!active && !hideUI" />
     <WellRevealBadges v-if="!active && !hideUI" />
+    <RitualPanel v-if="!active && !hideUI" />
     <!-- Suivi craft: counter of the armed currency, while playing -->
     <CraftMini v-if="!active && !hideUI" />
     <!-- Economy favorites: price alert banner, while playing -->
@@ -121,6 +122,8 @@ import PobComparePanel from "./PobComparePanel.vue";
 import CraftMini from "./CraftMini.vue";
 import RuneBadges from "./RuneBadges.vue";
 import WellRevealBadges from "./WellRevealBadges.vue";
+import RitualPanel from "./RitualPanel.vue";
+import { initRitual, ritual } from "./atziri-ritual";
 import PriceAlertToast from "./PriceAlertToast.vue";
 import { initWellReveal, wellReveal, hideWellReveal } from "./atziri-well-reveal";
 import { initCraftCapture, armedEntry } from "./atziri-craft";
@@ -142,6 +145,7 @@ export default defineComponent({
     CraftMini,
     RuneBadges,
     WellRevealBadges,
+    RitualPanel,
     PriceAlertToast,
   },
   setup() {
@@ -154,6 +158,7 @@ export default defineComponent({
     initCraftCapture();
     initRuneRewards();
     initWellReveal();
+    initRitual();
 
     const active = shallowRef(!Host.isElectron);
     const gameFocused = shallowRef(false);
@@ -349,6 +354,7 @@ export default defineComponent({
       if (armedEntry.value && !hideUI.value) return true;
       if (runeScan.value && !hideUI.value) return true;
       if (wellReveal.value && !hideUI.value) return true;
+      if (ritual.value && !hideUI.value) return true;
 
       return visibilityState.value.some((w) => w.isVisible);
     });

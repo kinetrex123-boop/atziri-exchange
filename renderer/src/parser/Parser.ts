@@ -389,72 +389,83 @@ function parseMap(section: string[], item: ParsedItem) {
   return "SECTION_SKIPPED";
 }
 
+// Atziri Exchange (PoE2 1.0): waystone properties now start with
+// "Monster Level: 79" (English even on the French client) and the casing of
+// some French labels changed ("Taille des groupes"). Match case-insensitively
+// and look at every line of the section, not only the first one.
+function atziriNorm(text: string): string {
+  return text
+    .replace(/[\u00a0\u202f]/g, " ")
+    .replace(/\s*:\s*/, ": ")
+    .toLowerCase();
+}
+function atziriStartsWith(line: string, prefix: string): boolean {
+  return atziriNorm(line).startsWith(atziriNorm(prefix).trimEnd());
+}
+function atziriPropValue(line: string): number {
+  return parseInt(line.slice(line.lastIndexOf(":") + 1).trim(), 10);
+}
+const ATZIRI_MONSTER_LEVEL = ["Monster Level: ", "Niveau des monstres: "];
+
 function parseWaystone(section: string[], item: ParsedItem) {
   performance.mark("parseWaystone");
 
-  if (section[0].startsWith(_$.WAYSTONE_REVIVES) && item.info.map?.tier) {
+  const isWaystoneSection =
+    item.info.map?.tier &&
+    section.some(
+      (line) =>
+        atziriStartsWith(line, _$.WAYSTONE_REVIVES) ||
+        ATZIRI_MONSTER_LEVEL.some((p) => atziriStartsWith(line, p)),
+    );
+
+  if (isWaystoneSection) {
     // we are a map now
-    item.mapTier = item.info.map.tier;
+    item.mapTier = item.info.map!.tier;
 
-    for (const line of section) {
-      if (line.startsWith(_$.WAYSTONE_REVIVES)) {
-        item.mapRevives = parseInt(line.slice(_$.WAYSTONE_REVIVES.length), 10);
+    for (const rawLine of section) {
+      const line = rawLine;
+      const at = (prefix: string) => atziriStartsWith(line, prefix);
+      if (ATZIRI_MONSTER_LEVEL.some((p) => at(p))) {
+        item.areaLevel = atziriPropValue(line);
+        continue;
+      }
+      if (at(_$.WAYSTONE_REVIVES)) {
+        item.mapRevives = atziriPropValue(line);
         continue;
       }
 
-      if (line.startsWith(_$.WAYSTONE_PACK_SIZE)) {
-        item.mapPackSize = parseInt(
-          line.slice(_$.WAYSTONE_PACK_SIZE.length),
-          10,
-        );
+      if (at(_$.WAYSTONE_PACK_SIZE)) {
+        item.mapPackSize = atziriPropValue(line);
         continue;
       }
 
-      if (line.startsWith(_$.WAYSTONE_MAGIC_MONSTERS)) {
-        item.mapMagicMonsters = parseInt(
-          line.slice(_$.WAYSTONE_MAGIC_MONSTERS.length),
-          10,
-        );
+      if (at(_$.WAYSTONE_MAGIC_MONSTERS)) {
+        item.mapMagicMonsters = atziriPropValue(line);
         continue;
       }
 
-      if (line.startsWith(_$.WAYSTONE_RARE_MONSTERS)) {
-        item.mapRareMonsters = parseInt(
-          line.slice(_$.WAYSTONE_RARE_MONSTERS.length),
-          10,
-        );
+      if (at(_$.WAYSTONE_RARE_MONSTERS)) {
+        item.mapRareMonsters = atziriPropValue(line);
         continue;
       }
 
-      if (line.startsWith(_$.WAYSTONE_DROP_CHANCE)) {
-        item.mapDropChance = parseInt(
-          line.slice(_$.WAYSTONE_DROP_CHANCE.length),
-          10,
-        );
+      if (at(_$.WAYSTONE_DROP_CHANCE)) {
+        item.mapDropChance = atziriPropValue(line);
         continue;
       }
 
-      if (line.startsWith(_$.WAYSTONE_RARITY)) {
-        item.mapItemRarity = parseInt(
-          line.slice(_$.WAYSTONE_RARITY.length),
-          10,
-        );
+      if (at(_$.WAYSTONE_RARITY)) {
+        item.mapItemRarity = atziriPropValue(line);
         continue;
       }
 
-      if (line.startsWith(_$.WAYSTONE_MONSTER_RARITY)) {
-        item.mapMonsterRarity = parseInt(
-          line.slice(_$.WAYSTONE_MONSTER_RARITY.length),
-          10,
-        );
+      if (at(_$.WAYSTONE_MONSTER_RARITY)) {
+        item.mapMonsterRarity = atziriPropValue(line);
         continue;
       }
 
-      if (line.startsWith(_$.WAYSTONE_EFFECTIVENESS)) {
-        item.mapEffectiveness = parseInt(
-          line.slice(_$.WAYSTONE_EFFECTIVENESS.length),
-          10,
-        );
+      if (at(_$.WAYSTONE_EFFECTIVENESS)) {
+        item.mapEffectiveness = atziriPropValue(line);
         continue;
       }
     }
@@ -1600,19 +1611,49 @@ function parseSuperior(item: ParserState) {
   }
 }
 
+// Atziri (PoE2 1.0): "Exceptional" bases. The word can sit before the base
+// (EN "Exceptional Shortbow"), after it with agreement (FR "Arc court
+// exceptionnel", "Ceinture fine exceptionnelle") or in the middle of a magic
+// name ("Arc court exceptionnel de la Nuit"). Strip it for every rarity,
+// unless the text as-is is a real item ("Exceptional Verisium").
+const ATZIRI_EXCEPTIONAL_WORD = /(^|\s)(?:exceptional|exceptionnel(?:le)?s?)(?=\s|$)/i;
+
+function atziriIsKnownItem(text: string): boolean {
+  return Boolean(
+    ITEM_BY_REF("ITEM", text)?.length || ITEM_BY_TRANSLATED("ITEM", text)?.length,
+  );
+}
+
+function atziriStripExceptional(text: string): string | undefined {
+  if (atziriIsKnownItem(text)) return undefined;
+  let stripped: string | undefined;
+  if (ATZIRI_EXCEPTIONAL_WORD.test(text)) {
+    stripped = text.replace(ATZIRI_EXCEPTIONAL_WORD, " ");
+  } else if (_$REF.ITEM_EXCEPTIONAL.test(text)) {
+    stripped = _$REF.ITEM_EXCEPTIONAL.exec(text)![1];
+  } else if (_$.ITEM_EXCEPTIONAL.test(text)) {
+    stripped = _$.ITEM_EXCEPTIONAL.exec(text)![1];
+  }
+  if (stripped === undefined) return undefined;
+  stripped = stripped.replace(/\s+/g, " ").trim();
+  return stripped.length ? stripped : undefined;
+}
+
 function parseExceptional(item: ParserState) {
   performance.mark("parseExceptional");
+  // base line (rare / unique identified, or normal with a base line)
+  if (item.baseType) {
+    const base = atziriStripExceptional(item.baseType);
+    if (base) item.baseType = base;
+  }
+  // name line is the base for normal / magic / unidentified items
   if (
     item.rarity === ItemRarity.Normal ||
-    (item.rarity === ItemRarity.Magic && item.isUnidentified) ||
-    (item.rarity === ItemRarity.Rare && item.isUnidentified) ||
-    (item.rarity === ItemRarity.Unique && item.isUnidentified)
+    item.rarity === ItemRarity.Magic ||
+    item.isUnidentified
   ) {
-    if (_$REF.ITEM_EXCEPTIONAL.test(item.name)) {
-      item.name = _$REF.ITEM_EXCEPTIONAL.exec(item.name)![1];
-    } else if (_$.ITEM_EXCEPTIONAL.test(item.name)) {
-      item.name = _$.ITEM_EXCEPTIONAL.exec(item.name)![1];
-    }
+    const name = atziriStripExceptional(item.name);
+    if (name) item.name = name;
   }
 }
 

@@ -171,6 +171,11 @@ export function atziriMigrations() {
     itemCheck.atziriWellKey = "Alt + W";
     saveConfig();
   }
+  // Ritual rewards: hovered reward -> price + tribute cost, Alt + T by default
+  if (itemCheck && itemCheck.atziriRitualKey === undefined) {
+    itemCheck.atziriRitualKey = "Alt + T";
+    saveConfig();
+  }
 }
 
 export function poeWebApi() {
@@ -844,6 +849,12 @@ function getConfigForHost(): HostConfig {
       shortcut: itemCheck.atziriWellKey,
       keepModKeys: true,
       action: { type: "ocr-text", target: "atziri-well-reveal" },
+    });
+  }
+  if (itemCheck.atziriRitualKey) {
+    actions.push({
+      shortcut: itemCheck.atziriRitualKey,
+      action: { type: "copy-item", target: "atziri-ritual-add" },
     });
   }
   if (itemCheck.atziriFarmKey) {

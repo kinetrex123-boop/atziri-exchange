@@ -215,6 +215,8 @@ type IpcAtziriOcr = Event<
     width: number;
     height: number;
     lines: Array<{ t: string; x: number; y: number; w: number; h: number }>;
+    // Ritual rewards: mouse position in game-window pixels
+    cursor?: { x: number; y: number };
   }
 >;
 
