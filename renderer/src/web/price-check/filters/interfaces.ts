@@ -32,7 +32,9 @@ export interface ItemFilters {
     trade: string;
   };
   rarity?: {
-    value: string;
+    value: "normal" | "magic" | "rare" | "nonunique";
+    // Atziri: exact rarity turned off = every non-unique item
+    disabled: boolean;
   };
   socketNumber?: FilterNumeric;
   linkedSockets?: FilterNumeric;

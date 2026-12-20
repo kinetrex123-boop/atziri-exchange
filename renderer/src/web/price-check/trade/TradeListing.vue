@@ -61,7 +61,11 @@
         <tbody style="overflow: scroll">
           <template v-for="(result, idx) in groupedResults">
             <tr v-if="!result" :key="idx">
-              <td colspan="100" class="text-transparent">***</td>
+              <!-- Atziri: says why the list is empty -->
+              <td v-if="idx === 0" colspan="100" class="px-2 text-gray-400">
+                {{ emptyText }}
+              </td>
+              <td v-else colspan="100" class="text-transparent">***</td>
             </tr>
             <trade-item
               v-else
@@ -117,7 +121,7 @@
   </div>
   <ui-error-box v-else>
     <template #name>{{ t(":error") }}</template>
-    <p>Error: {{ error }}</p>
+    <p>{{ tradeErrorText(error) }}</p>
     <div v-if="error && errorFix" class="border p-1 rounded">
       {{ errorFix }}
     </div>
@@ -145,7 +149,12 @@ import { setTradeSummary } from "../atziri-price-summary";
 import { rates } from "@/web/overlay/atziri-money";
 import UiErrorBox from "@/web/ui/UiErrorBox.vue";
 import { createTradeRequest } from "./pathofexile-trade";
-import { getTradeEndpoint } from "./common";
+import { getTradeEndpoint, RATE_LIMIT_RULES } from "./common";
+import {
+  emptyListText,
+  queueSeconds,
+  tradeErrorText,
+} from "./atziri-trade-messages";
 import { AppConfig } from "@/web/Config";
 import { PriceCheckWidget } from "@/web/overlay/interfaces";
 import { ItemFilters, StatFilter } from "../filters/interfaces";
@@ -199,7 +208,8 @@ export default defineComponent({
       { immediate: true },
     );
 
-    const { error, searchResult, groupedResults, search } = useTradeApi();
+    const { error, loading, searchResult, groupedResults, search } =
+      useTradeApi();
 
     // Atziri Exchange: price summary for the top of the window
     // (rebuilt when fresh exchange rates arrive, so exalted prices count)
@@ -232,12 +242,20 @@ export default defineComponent({
       }
     };
 
+    // Atziri: seconds left when the request waits for the rate limit
+    const now = ref(Date.now());
+    let clock: ReturnType<typeof setInterval> | undefined;
+
     onMounted(() => {
+      clock = setInterval(() => {
+        now.value = Date.now();
+      }, 500);
       window.addEventListener("keydown", handleKeyDown);
       window.addEventListener("keyup", handleKeyUp);
     });
 
     onUnmounted(() => {
+      clearInterval(clock);
       window.removeEventListener("keydown", handleKeyDown);
       window.removeEventListener("keyup", handleKeyUp);
     });
@@ -245,6 +263,27 @@ export default defineComponent({
     return {
       t,
       list: searchResult,
+      tradeErrorText,
+      emptyText: computed(() =>
+        emptyListText({
+          // the results may be there before the short pause of the list ends
+          loading:
+            loading.value ||
+            !searchResult.value ||
+            groupedResults.value.length > 0,
+          waitSeconds: loading.value
+            ? Math.max(
+                queueSeconds(RATE_LIMIT_RULES.SEARCH, now.value),
+                queueSeconds(RATE_LIMIT_RULES.FETCH, now.value),
+              )
+            : 0,
+          total: searchResult.value?.total,
+          rarityFilter:
+            props.filters.rarity != null &&
+            props.filters.rarity.value !== "nonunique" &&
+            !props.filters.rarity.disabled,
+        }),
+      ),
       groupedResults: computed(() => {
         if (!slowdown.isReady.value) {
           return Array<undefined>(SHOW_RESULTS);

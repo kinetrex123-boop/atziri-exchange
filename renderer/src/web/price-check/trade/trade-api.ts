@@ -17,6 +17,8 @@ const MIN_GROUPED = 10;
 export function useTradeApi() {
   let searchId = 0;
   const error = shallowRef<string | null>(null);
+  // Atziri: true until the listings of the last search are all received
+  const loading = shallowRef(false);
   const searchResult = shallowRef<SearchResult | null>(null);
   const fetchResults = shallowRef<PricingResult[]>([]);
 
@@ -53,14 +55,15 @@ export function useTradeApi() {
     stats: StatFilter[],
     item: ParsedItem,
   ) {
+    searchId += 1;
+    const _searchId = searchId;
     try {
-      searchId += 1;
+      loading.value = true;
       error.value = null;
       searchResult.value = null;
       const _fetchResults: PricingResult[] = shallowReactive([]);
       fetchResults.value = _fetchResults;
 
-      const _searchId = searchId;
       const request = createTradeRequest(filters, stats, item);
       const _searchResult = await requestTradeResultList(
         request,
@@ -124,9 +127,12 @@ export function useTradeApi() {
       }
       await fetchMore();
     } catch (err) {
-      error.value = (err as Error).message;
+      // Atziri: an older search that fails must not hide the current one
+      if (_searchId === searchId) error.value = (err as Error).message;
+    } finally {
+      if (_searchId === searchId) loading.value = false;
     }
   }
 
-  return { error, searchResult, groupedResults, search };
+  return { error, loading, searchResult, groupedResults, search };
 }

@@ -150,7 +150,7 @@
   </div>
   <ui-error-box class="mb-4" v-else>
     <template #name>{{ t(":error") }}</template>
-    <p>Error: {{ error }}</p>
+    <p>{{ tradeErrorText(error) }}</p>
     <template #actions>
       <button class="btn" @click="execSearch">{{ t("Retry") }}</button>
       <button class="btn" @click="openTradeLink">{{ t("Browser") }}</button>
@@ -169,6 +169,7 @@ import {
 } from "vue";
 import { useI18nNs } from "@/web/i18n";
 import UiErrorBox from "@/web/ui/UiErrorBox.vue";
+import { tradeErrorText } from "./atziri-trade-messages";
 import { createTradeRequest } from "./pathofexile-bulk";
 import { getTradeEndpoint } from "./common";
 import { AppConfig } from "@/web/Config";
@@ -266,6 +267,7 @@ export default defineComponent({
     return {
       t,
       error,
+      tradeErrorText,
       result,
       selectedResults,
       selectedCurr,

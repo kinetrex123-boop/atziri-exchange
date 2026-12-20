@@ -322,35 +322,26 @@ export function createFilters(
     };
   }
 
-  if (forAdornedJewel) {
-    filters.rarity = {
-      value: "magic",
-    };
-  } else if (
+  // Atziri: the rarity of the item is searched by default (a magic item has at
+  // most 1 prefix + 1 suffix, rare ones would distort its price). A click on
+  // the rarity in the window goes back to every non-unique item.
+  if (
     item.rarity === ItemRarity.Normal &&
-    item.info.refName !== "Idol of Estazunti" &&
-    opts.exact
+    item.info.refName === "Idol of Estazunti"
   ) {
-    // Since chance orbs only work on normal items
-    filters.rarity = {
-      value: "normal",
-    };
-  } else if (
-    item.rarity === ItemRarity.Magic &&
-    opts.exact &&
-    // Ignore tablet since they should be compared to rare ones
-    item.category !== ItemCategory.Tablet
-  ) {
+    filters.rarity = { value: "nonunique", disabled: false };
+  } else if (item.rarity === ItemRarity.Normal) {
+    filters.rarity = { value: "normal", disabled: false };
+  } else if (item.rarity === ItemRarity.Magic) {
     filters.rarity = {
       value: "magic",
+      // Tablets are compared to rare ones, unless the player asks otherwise
+      disabled: item.category === ItemCategory.Tablet,
     };
-  } else if (
-    item.rarity === ItemRarity.Normal ||
-    item.rarity === ItemRarity.Magic ||
-    item.rarity === ItemRarity.Rare
-  ) {
+  } else if (item.rarity === ItemRarity.Rare) {
     filters.rarity = {
-      value: "nonunique",
+      value: "rare",
+      disabled: item.category === ItemCategory.Tablet,
     };
   }
 

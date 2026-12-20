@@ -20,6 +20,7 @@ import {
 } from "./common";
 import { STAT_BY_REF, CLIENT_STRINGS as _$ } from "@/assets/data";
 import { RateLimiter } from "./RateLimiter";
+import { TRADE_TIMEOUT_MS } from "./atziri-trade-messages";
 import { ModifierType } from "@/parser/modifiers";
 import { Cache } from "./Cache";
 import { parseAffixStrings } from "@/parser/Parser";
@@ -288,7 +289,7 @@ interface TradeRequest {
       type_filters?: {
         filters: {
           rarity?: {
-            option?: "nonunique" | "uniquefoil";
+            option?: "nonunique" | "uniquefoil" | "normal" | "magic" | "rare";
           };
           category?: {
             option?: string;
@@ -655,7 +656,7 @@ export function createTradeRequest(
     propSet(
       query.filters,
       "type_filters.filters.rarity.option",
-      filters.rarity.value,
+      filters.rarity.disabled ? "nonunique" : filters.rarity.value,
     );
   }
 
@@ -1284,6 +1285,7 @@ export async function requestTradeResultList(
           "Content-Type": "application/json",
         },
         body: JSON.stringify(body),
+        signal: AbortSignal.timeout(TRADE_TIMEOUT_MS),
       },
     );
     adjustRateLimits(RATE_LIMIT_RULES.SEARCH, response.headers);
@@ -1356,6 +1358,7 @@ export async function requestResults(
 
     const response = await Host.proxy(
       `${getTradeEndpoint()}/api/trade2/fetch/${resultIds.join(",")}?query=${queryId}`,
+      { signal: AbortSignal.timeout(TRADE_TIMEOUT_MS) },
     );
     adjustRateLimits(RATE_LIMIT_RULES.FETCH, response.headers);
 

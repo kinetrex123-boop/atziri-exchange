@@ -78,3 +78,51 @@ describe("useTradeApi", () => {
     },
   );
 });
+
+describe("useTradeApi: loading state (Atziri)", () => {
+  const filters = { trade: { league: "test" } } as ItemFilters;
+
+  it("stays loading until the listings arrive", async () => {
+    const api = useTradeApi();
+    let send!: (r: PricingResult[]) => void;
+    vi.mocked(createTradeRequest).mockReturnValue(
+      {} as ReturnType<typeof createTradeRequest>,
+    );
+    vi.mocked(requestTradeResultList).mockResolvedValue({
+      id: "test",
+      result: ["a"],
+      total: 1,
+      inexact: false,
+    });
+    vi.mocked(requestResults).mockReturnValue(
+      new Promise((resolve) => {
+        send = resolve;
+      }),
+    );
+    const done = api.search(filters, [], {} as ParsedItem);
+    await vi.waitFor(() => expect(api.searchResult.value?.total).toBe(1));
+    expect(api.loading.value).toBe(true);
+    send([]);
+    await done;
+    expect(api.loading.value).toBe(false);
+  });
+
+  it("an older search that fails does not touch the current one", async () => {
+    const api = useTradeApi();
+    let fail!: (e: Error) => void;
+    vi.mocked(requestTradeResultList)
+      .mockReturnValueOnce(
+        new Promise((_resolve, reject) => {
+          fail = reject;
+        }),
+      )
+      .mockReturnValueOnce(new Promise(() => {}));
+    const old = api.search(filters, [], {} as ParsedItem);
+    const current = api.search(filters, [], {} as ParsedItem);
+    fail(new Error("old"));
+    await old;
+    expect(api.error.value).toBeNull();
+    expect(current).toBeInstanceOf(Promise);
+    expect(api.loading.value).toBe(true);
+  });
+});

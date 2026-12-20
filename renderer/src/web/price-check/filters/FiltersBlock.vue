@@ -48,16 +48,10 @@
           :text="filters.mapBlighted.value"
         />
         <filter-btn-logical
-          v-if="filters.rarity?.value === 'magic'"
-          readonly
-          :filter="{ disabled: false }"
-          text="Magic"
-        />
-        <filter-btn-logical
-          v-if="filters.rarity?.value === 'normal'"
-          readonly
-          :filter="{ disabled: false }"
-          text="Normal"
+          v-if="rarityText"
+          :filter="filters.rarity!"
+          :text="rarityText"
+          :title="rarityTitle"
         />
         <filter-btn-logical
           v-if="filters.discriminator?.value"
@@ -554,6 +548,30 @@ export default defineComponent({
       for (const s of stats) s.disabled = !on;
     }
 
+    // Atziri: rarity of the item, searched by default, a click turns it off
+    const rarityText = computed(() => {
+      switch (props.filters.rarity?.value) {
+        case "normal":
+          return "Normal";
+        case "magic":
+          return "Magic";
+        case "rare":
+          return "Rare";
+      }
+      return undefined;
+    });
+    const rarityTitle = computed(() =>
+      props.filters.rarity?.disabled
+        ? tr(
+            "Toutes les raretés (sauf uniques). Clic : seulement cette rareté",
+            "Every rarity (except uniques). Click: only this rarity",
+          )
+        : tr(
+            "Seulement cette rareté. Clic : toutes les raretés (sauf uniques)",
+            "Only this rarity. Click: every rarity (except uniques)",
+          ),
+    );
+
     const showUnknownMods = computed(
       () =>
         props.item.unknownModifiers.length &&
@@ -677,6 +695,8 @@ export default defineComponent({
     return {
       t,
       tr,
+      rarityText,
+      rarityTitle,
       exactValues,
       exactTitle: computed(() =>
         exactValues.value
